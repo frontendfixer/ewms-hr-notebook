@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isBanActive } from "@/lib/admin-access";
+import { prisma } from "@/lib/db";
 import { revalidateGoogleGrant } from "@/lib/session-health-server";
 
 /**
@@ -12,6 +14,11 @@ import { revalidateGoogleGrant } from "@/lib/session-health-server";
 export async function POST() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
+    return NextResponse.json({ ok: false, signedIn: false }, { status: 401 });
+  }
+  if (isBanActive(session.user)) {
+    // Suspended while signed in (or a ban set straight in the database): end it now.
+    await prisma.session.deleteMany({ where: { userId: session.user.id } });
     return NextResponse.json({ ok: false, signedIn: false }, { status: 401 });
   }
   const { check, needsConsent } = await revalidateGoogleGrant(session.user.id);

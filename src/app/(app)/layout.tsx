@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { isAdminRole } from "@/lib/admin-access";
 import { ensureProfile, getSession } from "@/lib/auth-server";
 import { AppSidebar, BottomNav } from "@/components/shell/app-nav";
 import { QuickAddFab } from "@/components/shell/quick-add-fab";
@@ -28,6 +29,7 @@ export default async function AppLayout({
     <div className="flex min-h-dvh overflow-x-clip">
       <SessionKeepAlive email={session.user.email} />
       <AppSidebar
+        isAdmin={isAdminRole(session.user.role)}
         user={{
           name: session.user.name,
           email: session.user.email,

@@ -15,7 +15,7 @@ Personal Indian Railways HR notebook replacing a paper workbook. Event-first bac
 
 ## Non-Goals
 
-- Multi-user HR admin, RBAC, payroll integration
+- HR admin over people's records, fine-grained RBAC, payroll integration (the only admin role is account moderation: users overview, promote/demote, suspend, sign out; no access to anyone's records)
 - Email/WhatsApp notifications
 - File attachments (schema exists, UI not built)
 
