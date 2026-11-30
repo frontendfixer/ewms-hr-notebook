@@ -2,6 +2,11 @@
 builder = "RAILPACK"
 
 [deploy]
+# Apply schema changes before the new version starts. A plain `db push` refuses
+# destructive changes, so a drifted schema stops the deploy (the old version keeps
+# serving) instead of damaging data. The database is only reachable from inside
+# Railway, so this is where the push has to run.
+preDeployCommand = ["bunx prisma db push"]
 startCommand = "bun run start"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 30

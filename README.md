@@ -134,7 +134,7 @@ After that, admins can promote and demote others from `/admin`. The role is read
 
 ### Deploying schema changes
 
-The schema is applied with `prisma db push`, not migrations (`prisma/migrations` is a stale leftover), and the deploy does not run it. **Push the schema to the production database before deploying code that needs it**, or every sign-in and page fails with "Unknown column" while `/api/health` still reports ok. The admin feature adds `user.role`, `user.banned`, `user.banReason`, `user.banExpires` and `session.impersonatedBy`, all nullable or defaulted, so the push is non-destructive and older code keeps working against it. Rolling the code back also lifts suspensions (old code ignores them); they apply again on roll-forward.
+The schema is applied with `prisma db push`, not migrations (`prisma/migrations` is a stale leftover). On Railway, `preDeployCommand` in `railway.toml` runs `bunx prisma db push` before each new version starts (a plain push refuses destructive changes, so a risky change fails the deploy and the old version keeps running). Elsewhere, **push the schema to the database before deploying code that needs it**, or every sign-in and page fails with "Unknown column" while `/api/health` still reports ok. The admin feature adds `user.role`, `user.banned`, `user.banReason`, `user.banExpires` and `session.impersonatedBy`, all nullable or defaulted, so the push is non-destructive and older code keeps working against it. Rolling the code back also lifts suspensions (old code ignores them); they apply again on roll-forward.
 
 Actions return `{ ok: true } | { ok: false, error }` instead of throwing: Next.js
 hides thrown messages in production builds.
