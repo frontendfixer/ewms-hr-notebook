@@ -37,6 +37,12 @@ export type AccountSummary = {
   /** Formatted latest update of an active session, or null when there is none. */
   lastActive: string | null;
   activeSessions: number;
+  /** Items the person added: counts only, never what they are. */
+  itemsMonth: number;
+  itemsYear: number;
+  itemsAll: number;
+  /** Formatted date the latest item was recorded, or null when there is none. */
+  lastItem: string | null;
 };
 
 type Kind = "make-admin" | "remove-admin" | "suspend" | "unsuspend" | "sign-out";
@@ -301,6 +307,10 @@ export function AccountDialog({
           <Fact label="Joined">{account.joined}</Fact>
           <Fact label="Active sessions">{account.activeSessions}</Fact>
           <Fact label="Last session activity">{account.lastActive ?? "No active sessions"}</Fact>
+          <Fact label="Items this month">{account.itemsMonth}</Fact>
+          <Fact label="Items this year">{account.itemsYear}</Fact>
+          <Fact label="Items, all time">{account.itemsAll}</Fact>
+          <Fact label="Last item added">{account.lastItem ?? "Never"}</Fact>
           {account.banned && (
             <>
               <Fact label="Suspension">
