@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins/admin";
 import { prisma } from "@/lib/db";
+import { ADMIN_ROLE, USER_ROLE, adminAccess, adminRoles } from "@/lib/admin-access";
 import { SESSION_LIFETIME_SECONDS, SESSION_REFRESH_SECONDS } from "@/lib/session-policy";
 
 export const auth = betterAuth({
@@ -44,8 +46,40 @@ export const auth = betterAuth({
   // screen, not Better Auth's built-in error page, which is a dead end in an
   // installed app.
   onAPIError: { errorURL: "/login" },
-  // Must stay last: lets server actions and route handlers set the auth cookies.
-  plugins: [nextCookies()],
+  // Every route the admin plugin adds is switched off over HTTP (404). Server
+  // code still calls them through auth.api, but only from src/actions/admin.ts,
+  // whose guards (no self-changes, no suspending admins, never zero admins) the
+  // raw endpoints don't have. disabledPaths only applies to HTTP requests.
+  disabledPaths: [
+    "ban-user",
+    "create-user",
+    "get-user",
+    "has-permission",
+    "impersonate-user",
+    "list-users",
+    "list-user-sessions",
+    "remove-user",
+    "revoke-user-session",
+    "revoke-user-sessions",
+    "set-role",
+    "set-user-password",
+    "stop-impersonating",
+    "unban-user",
+    "update-user",
+  ].map((route) => `/admin/${route}`),
+  plugins: [
+    // Account moderation only (see src/lib/admin-access.ts). New users are "user";
+    // make the first admin in the database, further ones from /admin.
+    admin({
+      ac: adminAccess,
+      roles: adminRoles,
+      defaultRole: USER_ROLE,
+      adminRoles: [ADMIN_ROLE],
+      bannedUserMessage: "This account has been suspended.",
+    }),
+    // Must stay last: lets server actions and route handlers set the auth cookies.
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

@@ -15,6 +15,11 @@ model User {
   email         String    @unique
   emailVerified Boolean   @default(false)
   image         String?   @db.Text
+  // Better Auth admin plugin: "user" (default) or "admin"; see src/lib/admin-access.ts.
+  role          String?
+  banned        Boolean?  @default(false)
+  banReason     String?   @db.Text
+  banExpires    DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -41,6 +46,8 @@ model Session {
   userAgent String?  @db.Text
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Set by the admin plugin's impersonation; no role can impersonate here, kept so the plugin's schema matches.
+  impersonatedBy String?
 
   @@index([userId])
   @@map("session")

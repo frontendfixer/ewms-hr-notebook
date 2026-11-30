@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { BarChart3, ChevronRight, Palmtree, Settings } from "lucide-react";
-import { requireUserId } from "@/lib/auth-server";
+import { BarChart3, ChevronRight, Palmtree, Settings, ShieldCheck } from "lucide-react";
+import { getSession, requireUserId } from "@/lib/auth-server";
+import { isAdminRole } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { feedService } from "@/lib/services/feed-service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -43,6 +44,7 @@ function MoreRow({
 
 export default async function MorePage() {
   const userId = await requireUserId();
+  const isAdmin = isAdminRole((await getSession())?.user.role);
   const [user, balances] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, include: { profile: true } }),
     feedService.getLeaveBalances(userId),
@@ -86,6 +88,14 @@ export default async function MorePage() {
           desc="Pay, allowances, holidays, appearance"
           icon={Settings}
         />
+        {isAdmin && (
+          <MoreRow
+            href="/admin"
+            label="Admin"
+            desc="Users, roles and suspensions"
+            icon={ShieldCheck}
+          />
+        )}
       </Card>
 
       <SignOutButton variant="row" />

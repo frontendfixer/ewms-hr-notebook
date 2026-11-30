@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isAdminRole, isBanActive } from "@/lib/admin-access";
 
 // Layouts and pages both check the session; cache() keeps it to one lookup per request.
 export const getSession = cache(async () => {
@@ -14,6 +15,10 @@ export const getSession = cache(async () => {
     headers: await headers(),
     query: { disableRefresh: true },
   });
+  // Suspending someone deletes their sessions, but a sign-in that was already in
+  // flight can still land one afterwards (and a ban set in the database
+  // deletes nothing): a suspended account never counts as signed in.
+  if (session?.user && isBanActive(session.user)) return null;
   return session;
 });
 
@@ -23,6 +28,19 @@ export async function requireUser() {
     redirect("/login");
   }
   return session.user;
+}
+
+/**
+ * Gate for everything under /admin: pages, server actions and route handlers
+ * each call it themselves (a layout is not re-checked on client navigation).
+ * Anyone else gets a 404, so the section's existence isn't advertised. The role
+ * is read from the database with every session lookup, so a demotion or ban
+ * takes effect on the next request.
+ */
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (!isAdminRole(user.role)) notFound();
+  return user;
 }
 
 export async function requireUserId() {

@@ -88,6 +88,14 @@ Business logic lives in `src/lib/services/`. Server actions are in `src/actions/
 | `/profile` | Name, personnel no., designation, department |
 | `/more` | Mobile hub: profile, leaves, reports, settings, sign out |
 
+### Admin (admins only)
+
+| Route | Purpose |
+|-------|---------|
+| `/admin` | Users overview (name, email, role, status, last seen, sessions) with search. Make or remove an admin, suspend or lift a suspension, sign a user out of all devices. |
+
+Admins moderate accounts only. They never see or change anyone's records, balances, claims or profile, and cannot impersonate or delete users. Everyone else gets a 404 on `/admin`. The admin link appears in the sidebar (and on the More page) only for admins.
+
 ### Add flows (FAB)
 
 | Route | Action |
@@ -111,6 +119,22 @@ Business logic lives in `src/lib/services/`. Server actions are in `src/actions/
 ## Server actions
 
 `recordHolidayWork`, `recordLeave`, `adjustLeaveBalances`, `recordNightDuty`, `recordTravel`, `transitionClaimStatus`, `revertClaimStatus`, `voidEvent`, `updateProfile`, `completeOnboarding`, `addHoliday`, `deleteHoliday`, `addNationalHolidays`, `updatePaySettings`
+
+Admin actions (`src/actions/admin.ts`): `setUserAdmin`, `banUser`, `unbanUser`, `revokeUserSessions`. Each change writes one `admin_action` JSON line (who, what, whom, when) to the server log. You can't change your own role or suspend yourself, an admin must be demoted before being suspended, and the last admin can't be removed. Better Auth's own `/api/auth/admin/*` routes are switched off over HTTP so these guards can't be skipped.
+
+### Making the first admin
+
+Signup stays open to any Google account; nobody is an admin by default. Sign in once so your row exists, then:
+
+```sql
+UPDATE `user` SET role = 'admin' WHERE email = 'you@example.com';
+```
+
+After that, admins can promote and demote others from `/admin`. The role is read from the database on every request, so a change applies immediately.
+
+### Deploying schema changes
+
+The schema is applied with `prisma db push`, not migrations (`prisma/migrations` is a stale leftover), and the deploy does not run it. **Push the schema to the production database before deploying code that needs it**, or every sign-in and page fails with "Unknown column" while `/api/health` still reports ok. The admin feature adds `user.role`, `user.banned`, `user.banReason`, `user.banExpires` and `session.impersonatedBy`, all nullable or defaulted, so the push is non-destructive and older code keeps working against it. Rolling the code back also lifts suspensions (old code ignores them); they apply again on roll-forward.
 
 Actions return `{ ok: true } | { ok: false, error }` instead of throwing: Next.js
 hides thrown messages in production builds.

@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Palmtree,
   Settings,
+  ShieldCheck,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,8 @@ const secondaryNav: NavItem[] = [
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+const adminNav: NavItem[] = [{ href: "/admin", label: "Users", icon: ShieldCheck }];
 
 function SidebarLink({ href, label, icon: Icon }: NavItem) {
   const active = isActive(usePathname(), href);
@@ -84,7 +87,7 @@ type ShellUser = { name: string; email: string; image?: string | null };
  * Desktop sidebar. Sticky and exactly one viewport tall, so it stays put while
  * the page scrolls; its own list scrolls if the window is very short.
  */
-export function AppSidebar({ user }: { user: ShellUser }) {
+export function AppSidebar({ user, isAdmin = false }: { user: ShellUser; isAdmin?: boolean }) {
   const pathname = usePathname();
   const onProfile = isActive(pathname, "/profile");
 
@@ -97,6 +100,7 @@ export function AppSidebar({ user }: { user: ShellUser }) {
       <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-6 py-4">
         <SidebarSection label="Menu" items={mainNav} />
         <SidebarSection label="Manage" items={secondaryNav} />
+        {isAdmin && <SidebarSection label="Admin" items={adminNav} />}
       </nav>
 
       <div className="border-t border-border/60 p-3">
