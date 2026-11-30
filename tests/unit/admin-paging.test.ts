@@ -6,6 +6,7 @@ describe("parseStatus", () => {
     expect(parseStatus("all")).toBe("all");
     expect(parseStatus("admins")).toBe("admins");
     expect(parseStatus("suspended")).toBe("suspended");
+    expect(parseStatus("inactive")).toBe("inactive");
   });
 
   it("falls back to all for missing or malformed values", () => {
@@ -52,6 +53,14 @@ describe("buildAdminHref", () => {
 
   it("trims the search", () => {
     expect(buildAdminHref("  ravi  ", "all")).toBe("/admin?q=ravi");
+  });
+
+  it("keeps a non-default period and leaves the default out", () => {
+    expect(buildAdminHref("", "all", 1, "month")).toBe("/admin");
+    expect(buildAdminHref("", "all", 1, "year")).toBe("/admin?period=year");
+    expect(buildAdminHref("ravi", "inactive", 2, "all")).toBe(
+      "/admin?q=ravi&status=inactive&period=all&page=2",
+    );
   });
 
   it("round-trips through clampPage", () => {

@@ -3,6 +3,7 @@ import { Ban, ChevronLeft, ChevronRight, Search, ShieldCheck, UserRound } from "
 import { requireAdmin } from "@/lib/auth-server";
 import { adminUserService, ADMIN_PAGE_SIZE, type AdminUserRow } from "@/lib/services/admin-user-service";
 import { buildAdminHref, parseStatus, type AdminStatus } from "@/lib/admin-paging";
+import { ADMIN_PERIODS, PERIOD_LABELS, parsePeriod, type AdminPeriod } from "@/lib/admin-usage";
 import { AccountDialog, ADMIN_RESULTS_ID, type AccountSummary } from "@/components/admin/account-dialog";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,11 @@ const FILTERS: { key: AdminStatus; label: string; noun: [string, string] }[] = [
   { key: "all", label: "All", noun: ["account", "accounts"] },
   { key: "admins", label: "Admins", noun: ["admin", "admins"] },
   { key: "suspended", label: "Suspended", noun: ["suspended account", "suspended accounts"] },
+  { key: "inactive", label: "No items", noun: ["account with no items", "accounts with no items"] },
 ];
 
-/** Desktop columns: Account / Access / Sessions / Last session activity / chevron. */
-const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1fr)_9rem_6rem_10rem_1rem] lg:gap-4";
+/** Desktop columns: Account / Access / Sessions / Items / Last session activity / chevron. */
+const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1fr)_9rem_5.5rem_6rem_10rem_1rem] lg:gap-4";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -61,10 +63,25 @@ function toSummary(row: AdminUserRow): AccountSummary {
     joined: formatDate(row.createdAt),
     lastActive: row.lastActiveAt ? formatDate(row.lastActiveAt) : null,
     activeSessions: row.activeSessions,
+    itemsMonth: row.items.month,
+    itemsYear: row.items.year,
+    itemsAll: row.items.all,
+    lastItem: row.items.lastAddedAt ? formatDate(row.items.lastAddedAt) : null,
   };
 }
 
-function UserRow({ row, isSelf, adminCount }: { row: AdminUserRow; isSelf: boolean; adminCount: number }) {
+function UserRow({
+  row,
+  isSelf,
+  adminCount,
+  period,
+}: {
+  row: AdminUserRow;
+  isSelf: boolean;
+  adminCount: number;
+  period: AdminPeriod;
+}) {
+  const items = row.items[period];
   return (
     <AccountDialog
       account={toSummary(row)}
@@ -124,6 +141,21 @@ function UserRow({ row, isSelf, adminCount }: { row: AdminUserRow; isSelf: boole
         <span className="sr-only">Active sessions: </span>
         {row.activeSessions}
       </span>
+      {/* Items added in the selected period: a column on desktop, a stacked count on phones. */}
+      <span className="shrink-0 text-right lg:text-left">
+        <span className="sr-only">Items added {PERIOD_LABELS[period].phrase}: </span>
+        <span
+          className={cn(
+            "block text-sm font-medium tabular-nums",
+            items === 0 && "font-normal text-muted-foreground",
+          )}
+        >
+          {items}
+        </span>
+        <span aria-hidden className="block text-[11px] leading-3 text-muted-foreground lg:hidden">
+          {items === 1 ? "item" : "items"}
+        </span>
+      </span>
       <span className="hidden text-sm text-muted-foreground lg:block">
         <span className="sr-only">Last session activity: </span>
         {row.lastActiveAt ? (
@@ -149,9 +181,11 @@ export default async function AdminUsersPage({
   const params = await searchParams;
   const q = first(params.q)?.trim() ?? "";
   const status = parseStatus(params.status);
+  const period = parsePeriod(params.period);
   const { rows, counts, total, page, pageCount, adminCount } = await adminUserService.list({
     query: q,
     status,
+    period,
     page: Number(first(params.page)),
   });
 
@@ -159,10 +193,13 @@ export default async function AdminUsersPage({
   const from = (page - 1) * ADMIN_PAGE_SIZE + 1;
   const to = from + rows.length - 1;
   const noun = filter.noun[total === 1 ? 0 : 1];
+  // "No items" depends on the period, so say which one.
+  const inPeriod =
+    status !== "inactive" ? "" : period === "all" ? " ever" : ` ${PERIOD_LABELS[period].phrase}`;
   const summary =
     total === 0
-      ? `No ${filter.noun[1]}${q ? ` match “${q}”` : ""}`
-      : `${pageCount > 1 ? `${from}–${to} of ${total}` : total} ${noun}${q ? ` matching “${q}”` : ""}`;
+      ? `No ${filter.noun[1]}${inPeriod}${q ? ` match “${q}”` : ""}`
+      : `${pageCount > 1 ? `${from}–${to} of ${total}` : total} ${noun}${inPeriod}${q ? ` matching “${q}”` : ""}`;
   const nobodyYet = counts.all === 0 && !q;
 
   return (
@@ -170,7 +207,7 @@ export default async function AdminUsersPage({
       <div>
         <h1 className="text-lg font-semibold leading-tight lg:text-xl">Users</h1>
         <p className="text-sm text-muted-foreground">
-          Manage account access and sign-in. Personal records stay private.
+          Manage account access and sign-in. You see how many items people add, never what they are.
         </p>
       </div>
 
@@ -178,6 +215,7 @@ export default async function AdminUsersPage({
       <div className="sticky top-[calc(var(--admin-bar)+env(safe-area-inset-top))] z-20 -mx-4 space-y-2 border-b border-border/60 bg-background/95 px-4 py-2 backdrop-blur lg:-mx-6 lg:flex lg:items-center lg:gap-4 lg:space-y-0 lg:px-6">
         <form action="/admin" role="search" className="flex min-w-0 gap-2 lg:max-w-md lg:flex-1">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
+          {period !== "month" && <input type="hidden" name="period" value={period} />}
           <label htmlFor="admin-search" className="sr-only">
             Search by name or email
           </label>
@@ -202,16 +240,19 @@ export default async function AdminUsersPage({
           </Button>
         </form>
 
-        <nav aria-label="Filter accounts" className="flex flex-wrap gap-1.5 lg:ml-auto">
+        <nav
+          aria-label="Filter accounts"
+          className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:ml-auto lg:px-0 [&::-webkit-scrollbar]:hidden"
+        >
           {FILTERS.map(({ key, label }) => {
             const active = key === status;
             return (
               <Link
                 key={key}
-                href={buildAdminHref(q, key)}
+                href={buildAdminHref(q, key, 1, period)}
                 aria-current={active ? "true" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9",
+                  "flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9",
                   active
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border bg-card text-muted-foreground hover:bg-accent",
@@ -227,14 +268,35 @@ export default async function AdminUsersPage({
         </nav>
       </div>
 
-      <p
-        id={ADMIN_RESULTS_ID}
-        tabIndex={-1}
-        aria-live="polite"
-        className="break-words px-1 text-xs text-muted-foreground focus-visible:outline-none"
-      >
-        {summary}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p
+          id={ADMIN_RESULTS_ID}
+          tabIndex={-1}
+          aria-live="polite"
+          className="min-w-0 break-words px-1 text-xs text-muted-foreground focus-visible:outline-none"
+        >
+          {summary}
+        </p>
+        {/* Which period the item counts cover. */}
+        <nav aria-label="Period for item counts" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span aria-hidden>Items</span>
+          <div className="flex rounded-full border border-border bg-card p-0.5">
+            {ADMIN_PERIODS.map((p) => (
+              <Link
+                key={p}
+                href={buildAdminHref(q, status, 1, p)}
+                aria-current={p === period ? "true" : undefined}
+                className={cn(
+                  "flex min-h-9 items-center rounded-full px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  p === period ? "bg-primary/10 text-primary" : "hover:bg-accent",
+                )}
+              >
+                {PERIOD_LABELS[p].short}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      </div>
 
       {rows.length === 0 ? (
         <Card className="px-4 py-10 text-center">
@@ -242,7 +304,9 @@ export default async function AdminUsersPage({
           <p className="mt-1 text-sm text-muted-foreground">
             {nobodyYet
               ? "Accounts appear here after someone signs in for the first time."
-              : "Try another name or email, or show everyone."}
+              : status === "inactive" && !q
+                ? "Everyone added something in this period."
+                : "Try another name or email, or show everyone."}
           </p>
           {!nobodyYet && (
             <Link
@@ -265,13 +329,14 @@ export default async function AdminUsersPage({
             <span>Account</span>
             <span>Access</span>
             <span>Sessions</span>
+            <span>Items · {PERIOD_LABELS[period].short.toLowerCase()}</span>
             <span>Last session activity</span>
             <span />
           </div>
           <ul aria-label="Accounts" className="divide-y divide-border/60">
             {rows.map((row) => (
               <li key={row.id}>
-                <UserRow row={row} isSelf={row.id === me.id} adminCount={adminCount} />
+                <UserRow row={row} isSelf={row.id === me.id} adminCount={adminCount} period={period} />
               </li>
             ))}
           </ul>
@@ -282,7 +347,7 @@ export default async function AdminUsersPage({
         <nav aria-label="Pages" className="flex items-center justify-between gap-2 text-sm">
           {page > 1 ? (
             <Link
-              href={buildAdminHref(q, status, page - 1)}
+              href={buildAdminHref(q, status, page - 1, period)}
               className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -296,7 +361,7 @@ export default async function AdminUsersPage({
           </span>
           {page < pageCount ? (
             <Link
-              href={buildAdminHref(q, status, page + 1)}
+              href={buildAdminHref(q, status, page + 1, period)}
               className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Next
