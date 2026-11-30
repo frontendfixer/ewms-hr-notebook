@@ -92,7 +92,7 @@ Business logic lives in `src/lib/services/`. Server actions are in `src/actions/
 
 | Route | Purpose |
 |-------|---------|
-| `/admin` | Users overview (name, email, role, status, last seen, sessions) with search. Make or remove an admin, suspend or lift a suspension, sign a user out of all devices. |
+| `/admin` | Users overview (name, email, role, suspension, active sessions, last session activity) with search (`?q=`) and All / Admins / Suspended filters (`?status=`), 25 per page. Tap an account to make or remove an admin, suspend (with an optional reason for admins) or lift a suspension, or sign them out of all devices; each change is confirmed first, and blocked actions say why. |
 
 Admins moderate accounts only. They never see or change anyone's records, balances, claims or profile, and cannot impersonate or delete users. Everyone else gets a 404 on `/admin`. The admin link appears in the sidebar (and on the More page) only for admins.
 
