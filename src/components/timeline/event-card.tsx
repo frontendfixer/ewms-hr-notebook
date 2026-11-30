@@ -4,7 +4,7 @@ import { claimStatusService } from "@/lib/services/claim-status-service";
 import { eventService, type CrUsage } from "@/lib/services/event-service";
 import { summarizeEvent } from "@/lib/event-summary";
 import { requireUserId } from "@/lib/auth-server";
-import { editLockReason } from "@/lib/edit-rules";
+import { isEditableEventType } from "@/lib/edit-rules";
 
 type EventCardProps = {
   id: string;
@@ -49,14 +49,7 @@ export async function EventCard({
     { domain, eventType, title, occurredAt, remarks, payload },
     { claimStatus, crUsage },
   );
-  const editable =
-    editLockReason({
-      eventType,
-      claimStatus,
-      crUsedBy: crUsage ? "a leave" : null,
-    }) === null;
-
   return (
-    <EventRow id={id} domain={domain} summary={summary} editable={editable} />
+    <EventRow id={id} domain={domain} summary={summary} editable={isEditableEventType(eventType)} />
   );
 }

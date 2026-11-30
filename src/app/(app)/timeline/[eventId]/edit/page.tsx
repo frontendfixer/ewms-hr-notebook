@@ -15,6 +15,7 @@ import {
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
+import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
 import { startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddCrForm } from "@/components/flows/add-cr-form";
@@ -207,6 +208,23 @@ export default async function EditEventPage({
     }
   }
 
+  // Edits go through even when money is billed or CR is spent; say what they touch.
+  const notes: string[] = [];
+  if (target.claimStatus && target.claimStatus !== "DRAFT") {
+    const label = CLAIM_STATUS_LABELS[target.claimStatus] ?? target.claimStatus;
+    notes.push(
+      `This entry is in a monthly bill marked "${label}". Saving changes the bill's total.` +
+        (target.claimStatus === "PAID"
+          ? " If the amount goes up or it moves to another month, the bill reopens for the difference."
+          : ""),
+    );
+  }
+  if (target.crUsedBy) {
+    notes.push(
+      `This CR is used by “${target.crUsedBy}”. It stays with that leave as long as the new date and days still cover it.`,
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="mx-auto max-w-lg">
@@ -225,6 +243,13 @@ export default async function EditEventPage({
             <p>{target.reason ?? "This entry can't be edited"}</p>
           </CardContent>
         </Card>
+      )}
+      {form && notes.length > 0 && (
+        <ul className="mx-auto max-w-lg space-y-1 rounded-lg bg-accent/50 px-3 py-2 text-xs">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       )}
       {form && (
         <p className="mx-auto max-w-lg text-xs text-muted-foreground">
