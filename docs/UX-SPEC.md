@@ -92,7 +92,10 @@ Compact rows grouped by month, one card per month (about 64px per row on mobile,
   - Travel: route, times, claim %, purpose · ₹ · claim status.
   - Leave: type, date range, half day, days not counted · days charged.
   - CR: day worked (Sunday / holiday name), expiry or the leave that used it · +CR and Available / N d left / Used / Expired.
-- **Row menu (⋮)** — Edit (when not locked) and Delete. Tapping the row opens the detail page.
+- **Row menu (⋮)** — Edit and Delete. Tapping the row opens the detail page.
+  - Every recorded entry (CR, leave, night duty, travel) can be edited, whatever its bill or CR use. The edit page says what the change touches.
+  - A claim in a submitted/passed/paid bill stays in that bill and changes its total. A paid entry stays paid unless the amount goes up or it moves to another month, which reopens that bill for the difference.
+  - A CR credit used by a leave stays with that leave while the new date and days still cover it; otherwise the save is refused and names the leave.
 - Shows the latest 100 entries; "Show older entries" adds 100 more (max 500).
 - `HOLIDAY_WORK_RECORDED` events are hidden from lists (the paired CR credit is shown instead).
 - The same rows are used by search results and a month's entries on the claim page.

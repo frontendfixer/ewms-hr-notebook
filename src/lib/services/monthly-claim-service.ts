@@ -6,6 +6,7 @@ import {
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { buildSettlementView, type SettlementView } from "@/lib/claim-summary";
+import { editKeepsBilling } from "@/lib/edit-rules";
 import {
   aggregateChildStatuses,
   getMonthKey,
@@ -51,6 +52,25 @@ const STEP_EVENT_TYPES = [
   WorkEventType.STATUS_CHANGED,
 ] as const;
 
+/** The claim an edit replaces, as far as billing is concerned. */
+export type ReplacedClaim = {
+  amount: number;
+  settlementId: string | null;
+  recordedAt: Date;
+};
+
+export function replacedClaimOf(event: {
+  payload: unknown;
+  parentEventId: string | null;
+  recordedAt: Date;
+}): ReplacedClaim {
+  return {
+    amount: (event.payload as { amount?: number }).amount ?? 0,
+    settlementId: event.parentEventId,
+    recordedAt: event.recordedAt,
+  };
+}
+
 export const monthlyClaimService = {
   async findOrCreateSettlement(
     userId: string,
@@ -91,6 +111,8 @@ export const monthlyClaimService = {
     userId: string,
     claimEventId: string,
     db: DbClient = prisma,
+    /** Set when the claim replaces an edited one. */
+    replaced?: ReplacedClaim,
   ) {
     const claim = await db.workEvent.findFirst({
       where: { id: claimEventId, userId, voidedAt: null },
@@ -113,12 +135,25 @@ export const monthlyClaimService = {
       db,
     );
 
+    // An edit that changes neither the bill nor the amount isn't new money:
+    // it keeps the old entry's place, so a paid entry stays paid and the
+    // month isn't reopened.
+    const keepsBilling =
+      replaced != null &&
+      editKeepsBilling(replaced, {
+        amount: (claim.payload as { amount?: number }).amount ?? 0,
+        settlementId: settlement.id,
+      });
+
     await db.workEvent.update({
       where: { id: claimEventId },
-      data: { parentEventId: settlement.id },
+      data: {
+        parentEventId: settlement.id,
+        ...(keepsBilling ? { recordedAt: replaced.recordedAt } : {}),
+      },
     });
 
-    await this.reopenIfPaid(settlement.id, db);
+    if (!keepsBilling) await this.reopenIfPaid(settlement.id, db);
     return settlement;
   },
 

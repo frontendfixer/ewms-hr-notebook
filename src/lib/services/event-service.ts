@@ -39,10 +39,10 @@ import type {
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
-import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
+import { monthlyClaimService, replacedClaimOf } from "@/lib/services/monthly-claim-service";
 import { isBalanceDeductingLeaveType, LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
 import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
-import { editLockReason } from "@/lib/edit-rules";
+import { crEditConflict, editLockReason } from "@/lib/edit-rules";
 
 const LEAVE_ACCOUNT_MAP: Partial<Record<LeaveType, LedgerAccount>> = {
   CL: LedgerAccount.LEAVE_CL,
@@ -163,18 +163,20 @@ async function voidTree(
   }
 }
 
-/** The CR_CONSUMED event (with its leave) that uses any of these credits. */
-async function findCrUsage(userId: string, creditIds: string[]) {
-  if (creditIds.length === 0) return null;
+/** The CR_CONSUMED events (each with its leave) that use any of these credits. */
+async function findCrConsumptions(userId: string, creditIds: string[]) {
+  if (creditIds.length === 0) return [];
   const used = await prisma.workEvent.findMany({
     where: { userId, eventType: WorkEventType.CR_CONSUMED, voidedAt: null },
     include: { parentEvent: true },
   });
-  return (
-    used.find((u) =>
-      creditIds.includes((u.payload as { crCreditEventId?: string }).crCreditEventId ?? ""),
-    ) ?? null
+  return used.filter((u) =>
+    creditIds.includes((u.payload as { crCreditEventId?: string }).crCreditEventId ?? ""),
   );
+}
+
+async function findCrUsage(userId: string, creditIds: string[]) {
+  return (await findCrConsumptions(userId, creditIds))[0] ?? null;
 }
 
 const EDIT_TITLE_PREFIX = "Edited";
@@ -190,15 +192,21 @@ type LeavePayload = {
 
 export const eventService = {
   /**
-   * The event an edit of `eventId` replaces, and why it is locked (null when
-   * it can be edited). A CR credit resolves to its holiday-work event, which
-   * owns the credit.
+   * The event an edit of `eventId` replaces, and why it can't be edited (null
+   * when it can). A CR credit resolves to its holiday-work event, which owns
+   * the credit. `claimStatus` and `crUsedBy` don't block the edit; the edit
+   * page tells the user what it will touch.
    */
   async getEditTarget(userId: string, eventId: string) {
     const event = await prisma.workEvent.findFirst({
       where: { id: eventId, userId, voidedAt: null },
     });
     if (!event) throw new Error("Entry not found");
+
+    const none = { claimStatus: null, crUsedBy: null } as {
+      claimStatus: ClaimStatus | null;
+      crUsedBy: string | null;
+    };
 
     if (
       event.eventType === WorkEventType.CR_CREDIT_ISSUED ||
@@ -219,7 +227,7 @@ export const eventService = {
           })
         : null;
       if (!work) {
-        return { event, credit: null, reason: "This entry can't be edited" };
+        return { event, credit: null, reason: "This entry can't be edited", ...none };
       }
       const credit = await prisma.workEvent.findFirst({
         where: {
@@ -233,10 +241,9 @@ export const eventService = {
       return {
         event: work,
         credit,
-        reason: editLockReason({
-          eventType: work.eventType,
-          crUsedBy: usage ? (usage.parentEvent?.title ?? "a leave") : null,
-        }),
+        reason: editLockReason(work.eventType),
+        ...none,
+        crUsedBy: usage ? (usage.parentEvent?.title ?? "a leave") : null,
       };
     }
 
@@ -248,7 +255,9 @@ export const eventService = {
     return {
       event,
       credit: null,
-      reason: editLockReason({ eventType: event.eventType, claimStatus }),
+      reason: editLockReason(event.eventType),
+      ...none,
+      claimStatus,
     };
   },
 
@@ -294,6 +303,29 @@ export const eventService = {
       },
     });
     if (existing) throw new Error(`CR already recorded for ${formatDate(workDate)}`);
+
+    // Leaves that already use the credit being replaced move over to the new
+    // one, so the new date and amount have to still cover them.
+    const oldCredit = replaced
+      ? await prisma.workEvent.findFirst({
+          where: {
+            parentEventId: replaced.id,
+            userId,
+            eventType: WorkEventType.CR_CREDIT_ISSUED,
+            voidedAt: null,
+          },
+        })
+      : null;
+    const consumptions = oldCredit ? await findCrConsumptions(userId, [oldCredit.id]) : [];
+    const conflict = crEditConflict(
+      { earnedOn: workDate, expiresOn: expiresAt, amount },
+      consumptions.map((c) => ({
+        leaveTitle: c.parentEvent?.title ?? "a leave",
+        leaveStart: startOfDay(c.occurredAt),
+        used: (c.payload as { amount?: number }).amount ?? 1,
+      })),
+    );
+    if (conflict) throw new Error(conflict);
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
@@ -342,6 +374,42 @@ export const eventService = {
           metadata: { workEventId: hw.id },
         },
       });
+
+      // Each leave's use of the old credit is handed to the new one: the
+      // leave posts the days back to the old credit and takes them from the new.
+      for (const use of consumptions) {
+        const used = (use.payload as { amount?: number }).amount ?? 1;
+        const leaveId = use.parentEventId;
+        if (!oldCredit || !leaveId) continue;
+        await tx.workEvent.update({
+          where: { id: use.id },
+          data: {
+            payload: { ...(use.payload as Prisma.JsonObject), crCreditEventId: cr.id },
+          },
+        });
+        await tx.ledgerEntry.createMany({
+          data: [
+            {
+              userId,
+              eventId: leaveId,
+              account: LedgerAccount.CR_CREDIT,
+              subAccountKey: oldCredit.id,
+              amount: used,
+              occurredAt: use.occurredAt,
+              metadata: { movedTo: cr.id },
+            },
+            {
+              userId,
+              eventId: leaveId,
+              account: LedgerAccount.CR_CREDIT,
+              subAccountKey: cr.id,
+              amount: -used,
+              occurredAt: use.occurredAt,
+              metadata: { movedFrom: oldCredit.id },
+            },
+          ],
+        });
+      }
 
       return { hw, cr };
     }, INTERACTIVE_TX_OPTIONS);
@@ -688,7 +756,12 @@ export const eventService = {
             },
           },
         });
-        await monthlyClaimService.attachClaimToSettlement(userId, event.id, tx);
+        await monthlyClaimService.attachClaimToSettlement(
+          userId,
+          event.id,
+          tx,
+          replaced ? replacedClaimOf(replaced) : undefined,
+        );
         created.push(event);
       }
       return created;
@@ -788,7 +861,12 @@ export const eventService = {
           },
         },
       });
-      await monthlyClaimService.attachClaimToSettlement(userId, event.id, tx);
+      await monthlyClaimService.attachClaimToSettlement(
+        userId,
+        event.id,
+        tx,
+        replaced ? replacedClaimOf(replaced) : undefined,
+      );
       return event;
     }, INTERACTIVE_TX_OPTIONS);
   },
