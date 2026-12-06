@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Loader2, Moon, ShieldCheck, Train, Wallet } from "lucide-react";
-import { LogoTile } from "@/components/brand/logo";
+import { BrandDisclaimer, LogoTile } from "@/components/brand/logo";
 import { authClient } from "@/lib/auth-client";
 import {
   autoSignInAlreadyTried,
@@ -193,6 +193,7 @@ export function LoginPanel({
             </span>
           </p>
         </div>
+        <BrandDisclaimer className="mt-6" />
       </div>
     </main>
   );

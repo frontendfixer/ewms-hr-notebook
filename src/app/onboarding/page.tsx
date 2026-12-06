@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession, ensureProfile } from "@/lib/auth-server";
-import { Logo } from "@/components/brand/logo";
+import { BrandDisclaimer, Logo } from "@/components/brand/logo";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 
 export default async function OnboardingPage() {
@@ -19,6 +19,7 @@ export default async function OnboardingPage() {
           userImage={session.user.image}
         />
       </div>
+      <BrandDisclaimer className="mt-6" />
     </main>
   );
 }

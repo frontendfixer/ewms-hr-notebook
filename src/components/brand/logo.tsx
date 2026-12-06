@@ -41,6 +41,22 @@ export function LogoTile({ size = "md", className }: { size?: LogoSize; classNam
   );
 }
 
+/** Footer note that this is a private tool, shown at the bottom of the sign-in and setup pages. */
+export function BrandDisclaimer({ className }: { className?: string }) {
+  return (
+    <footer
+      className={cn(
+        "mx-auto max-w-sm text-balance text-center text-xs leading-relaxed text-muted-foreground",
+        className,
+      )}
+    >
+      EWMS is an independent app for keeping your own work records. It is not
+      an official Indian Railways app, and it is not affiliated with or
+      endorsed by Indian Railways.
+    </footer>
+  );
+}
+
 /** Tile plus the name, optionally with the tagline; links home unless `href` is null. */
 export function Logo({
   size = "md",
