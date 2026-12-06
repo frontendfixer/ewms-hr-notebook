@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EventActions } from "@/components/timeline/event-actions";
 import { type EventKind, DOMAIN_STYLES, USED_CR_STYLES } from "@/lib/design-tokens";
 import type { EventSummary } from "@/lib/event-summary";
+import type { HrmsStatus } from "@/lib/leave-hrms";
 import { cn } from "@/lib/utils";
 
 /** A group of rows in one card, divided by hairlines. */
@@ -30,11 +31,14 @@ export function EventRow({
   kind,
   summary,
   editable,
+  hrmsStatus,
 }: {
   id: string;
   kind: EventKind;
   summary: EventSummary;
   editable: boolean;
+  /** Set for leave entries. */
+  hrmsStatus?: HrmsStatus;
 }) {
   const Icon = EVENT_ICONS[kind];
   const styles = DOMAIN_STYLES[kind];
@@ -119,6 +123,7 @@ export function EventRow({
         id={id}
         label={`${headline}, ${tile.fullDate}`}
         editable={editable}
+        hrmsStatus={hrmsStatus}
       />
     </div>
   );

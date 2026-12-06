@@ -7,6 +7,8 @@ import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 import { APP_TIME_ZONE, formatCurrency, formatShortDate } from "@/lib/utils";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { getPaySettings } from "@/lib/pay-settings";
+import { hrmsStatusOf, summarizeHrms } from "@/lib/leave-hrms";
+import { eventService } from "@/lib/services/event-service";
 
 export type FeedAction = {
   label: string;
@@ -75,6 +77,48 @@ export const feedService = {
       }
     }
 
+    // Leave is recorded here but only counts once applied and passed in HRMS.
+    // Dates are stored as UTC midnights; compare with today's date in India.
+    const todayInIndia = new Intl.DateTimeFormat("en-CA", {
+      timeZone: APP_TIME_ZONE,
+    }).format(now);
+    const todayStart = new Date(`${todayInIndia}T00:00:00.000Z`);
+    const awaitingHrms = (await eventService.getLeavesAwaitingHrms(userId)).map((l) => ({
+      ...l,
+      status: hrmsStatusOf(l.payload),
+      start: l.occurredAt,
+    }));
+    const hrms = summarizeHrms(awaitingHrms, todayStart);
+    if (hrms.notApplied > 0) {
+      const unapplied = awaitingHrms.filter((l) => l.status === "NOT_APPLIED");
+      const [first] = unapplied;
+      items.push({
+        type: "REMINDER",
+        // Leave that has already started and still isn't in HRMS is the urgent kind.
+        priority: hrms.overdue > 0 ? "high" : "normal",
+        title:
+          hrms.notApplied === 1
+            ? "1 leave isn't applied in HRMS yet"
+            : `${hrms.notApplied} leaves aren't applied in HRMS yet`,
+        body:
+          hrms.notApplied === 1
+            ? first.title
+            : `${first.title} and ${hrms.notApplied - 1} more`,
+        action: { label: "Review", href: "/leaves" },
+      });
+    }
+    if (hrms.applied > 0) {
+      items.push({
+        type: "REMINDER",
+        priority: "normal",
+        title:
+          hrms.applied === 1
+            ? "1 leave is waiting to be passed in HRMS"
+            : `${hrms.applied} leaves are waiting to be passed in HRMS`,
+        action: { label: "Review", href: "/leaves" },
+      });
+    }
+
     const pendingSettlements = await prisma.workEvent.findMany({
       where: {
         userId,
@@ -131,9 +175,6 @@ export const feedService = {
 
     // Holidays are date-only (UTC midnight). Compare with today's date in India,
     // not `now`, so a holiday falling today still shows.
-    const todayInIndia = new Intl.DateTimeFormat("en-CA", {
-      timeZone: APP_TIME_ZONE,
-    }).format(now);
     const nextHoliday = await prisma.publicHoliday.findFirst({
       where: { userId, date: { gte: new Date(`${todayInIndia}T00:00:00.000Z`) } },
       orderBy: { date: "asc" },

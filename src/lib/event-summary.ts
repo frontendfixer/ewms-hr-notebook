@@ -2,6 +2,7 @@ import type { EventDomain, LeaveType } from "@/generated/prisma/client";
 import { CLAIM_PILL_LABELS, CLAIM_STATUS_LABELS, claimStatusVariant } from "@/lib/design-tokens";
 import type { STATUS_COLORS } from "@/lib/design-tokens";
 import { formatEventCardDisplay } from "@/lib/event-card-display";
+import { HRMS_PILL_LABELS, HRMS_PILL_TONES, hrmsStatusOf } from "@/lib/leave-hrms";
 import { LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
 import {
   APP_TIME_ZONE,
@@ -203,11 +204,17 @@ function summarizeLeave(event: SummaryEvent, p: Payload): EventSummary {
   const tile = tileFor(event.occurredAt);
   const days = p.days;
   const value = days != null ? plural(days, "day") : undefined;
+  // Where the leave stands in HRMS; a leave nobody has marked is "not applied".
+  const hrms = hrmsStatusOf(p);
+  const pill: EventSummary["pill"] = {
+    label: HRMS_PILL_LABELS[hrms],
+    tone: HRMS_PILL_TONES[hrms],
+  };
 
   // Entries saved before the payload carried a leave type only have a title.
   if (!p.leaveType) {
     const legacy = formatEventCardDisplay(event.domain, event.title, event.occurredAt, p);
-    return { headline: legacy.headline, meta: [], value, note: remarkOf(event), tile };
+    return { headline: legacy.headline, meta: [], value, pill, note: remarkOf(event), tile };
   }
 
   const meta: string[] = [];
@@ -222,6 +229,7 @@ function summarizeLeave(event: SummaryEvent, p: Payload): EventSummary {
     headline: p.usesCr ? "CR leave" : leaveHeadline(p.leaveType),
     meta,
     value,
+    pill,
     note: remarkOf(event),
     tile,
   };

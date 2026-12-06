@@ -1,0 +1,132 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { CheckCheck, FileCheck2, Undo2 } from "lucide-react";
+import { markLeavesApplied, setLeaveHrmsStatus } from "@/actions/events";
+import { Button } from "@/components/ui/button";
+import { toastResult } from "@/lib/action-toast";
+import {
+  HRMS_STATUS_LABELS,
+  nextHrmsStep,
+  previousHrmsStatus,
+  type HrmsStatus,
+} from "@/lib/leave-hrms";
+import { cn } from "@/lib/utils";
+
+/** Moves a leave one step along in HRMS (or back, to undo a slip) and refreshes the page. */
+function useHrmsStep(eventId: string, from: HrmsStatus) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const move = (to: HrmsStatus) =>
+    startTransition(async () => {
+      const result = await setLeaveHrmsStatus(eventId, to, from);
+      if (toastResult(result, HRMS_STATUS_LABELS[to])) router.refresh();
+    });
+  return { pending, move };
+}
+
+/** Row-menu items: the next step, and undo when there is a step to undo. */
+export function LeaveHrmsMenuItems({
+  eventId,
+  status,
+}: {
+  eventId: string;
+  status: HrmsStatus;
+}) {
+  const { pending, move } = useHrmsStep(eventId, status);
+  const next = nextHrmsStep(status);
+  const previous = previousHrmsStatus(status);
+  const item =
+    "flex min-h-11 w-full items-center gap-2.5 px-3.5 text-sm transition-colors hover:bg-accent disabled:opacity-50";
+  return (
+    <>
+      {next && (
+        <button type="button" disabled={pending} onClick={() => move(next.to)} className={item}>
+          <FileCheck2 className="h-4 w-4" aria-hidden />
+          {pending ? "Saving…" : next.label}
+        </button>
+      )}
+      {previous && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => move(previous)}
+          className={cn(item, "text-muted-foreground")}
+        >
+          <Undo2 className="h-4 w-4" aria-hidden />
+          {pending ? "Saving…" : "Undo"}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Buttons for a leave's detail page and the "to apply" list. */
+export function LeaveHrmsButtons({
+  eventId,
+  status,
+  size = "default",
+}: {
+  eventId: string;
+  status: HrmsStatus;
+  size?: "default" | "sm";
+}) {
+  const { pending, move } = useHrmsStep(eventId, status);
+  const next = nextHrmsStep(status);
+  const previous = previousHrmsStatus(status);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {next && (
+        <Button
+          type="button"
+          size={size}
+          variant={status === "NOT_APPLIED" ? "default" : "outline"}
+          disabled={pending}
+          onClick={() => move(next.to)}
+        >
+          <FileCheck2 className="h-4 w-4" aria-hidden />
+          {pending ? "Saving…" : next.label}
+        </Button>
+      )}
+      {previous && (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          disabled={pending}
+          onClick={() => move(previous)}
+        >
+          <Undo2 className="h-4 w-4" aria-hidden />
+          Undo
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** One tap to catch up leaves recorded before HRMS tracking existed. */
+export function MarkAllAppliedButton({ eventIds }: { eventIds: string[] }) {
+  const count = eventIds.length;
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const run = () => {
+    if (
+      !confirm(
+        `Mark ${count} leave${count === 1 ? "" : "s"} as applied in HRMS? Only do this if you have already applied them in the portal.`,
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const result = await markLeavesApplied(eventIds);
+      if (toastResult(result, "Marked as applied")) router.refresh();
+    });
+  };
+  return (
+    <Button type="button" size="sm" variant="outline" disabled={pending} onClick={run}>
+      <CheckCheck className="h-4 w-4" aria-hidden />
+      {pending ? "Saving…" : "Mark all applied"}
+    </Button>
+  );
+}

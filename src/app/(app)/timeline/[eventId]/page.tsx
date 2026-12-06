@@ -8,7 +8,14 @@ import { isEditableEventType } from "@/lib/edit-rules";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeleteEventButton } from "@/components/timeline/delete-event-button";
-import { claimStatusBadge } from "@/components/ui/badge";
+import { Badge, claimStatusBadge } from "@/components/ui/badge";
+import { LeaveHrmsButtons } from "@/components/leaves/leave-hrms-control";
+import {
+  HRMS_PILL_TONES,
+  HRMS_STATUS_LABELS,
+  hrmsStatusOf,
+  type HrmsState,
+} from "@/lib/leave-hrms";
 import { formatCurrencyExact, formatDate, cn } from "@/lib/utils";
 import { DOMAIN_LABELS, LEDGER_ACCOUNT_LABELS } from "@/lib/design-tokens";
 import { domainCardClass, domainLabelClass, eventKind } from "@/lib/domain-styles";
@@ -38,6 +45,7 @@ type ClaimPayload = {
   days?: number;
   excludedDays?: string[];
   leaveType?: string;
+  hrms?: HrmsState;
 };
 
 function DetailRows({ rows }: { rows: [string, string | undefined][] }) {
@@ -103,6 +111,8 @@ export default async function EventDetailPage({
 
   const kind = eventKind(event);
   const p = event.payload as ClaimPayload;
+  const isLeave = event.eventType === WorkEventType.LEAVE_RECORDED;
+  const hrmsStatus = hrmsStatusOf(event.payload);
   const money = (n?: number) => (n != null ? formatCurrencyExact(n) : undefined);
 
   const detailRows: [string, string | undefined][] =
@@ -159,7 +169,32 @@ export default async function EventDetailPage({
         {isClaim && status && (
           <div className="mt-2">{claimStatusBadge(status)}</div>
         )}
+        {isLeave && (
+          <div className="mt-2">
+            <Badge variant={HRMS_PILL_TONES[hrmsStatus]}>
+              {HRMS_STATUS_LABELS[hrmsStatus]}
+            </Badge>
+          </div>
+        )}
       </div>
+
+      {isLeave && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">HRMS portal</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="text-muted-foreground">
+              {hrmsStatus === "NOT_APPLIED"
+                ? "Recorded here, but not applied in the HRMS portal yet. Apply it there, then mark it applied."
+                : hrmsStatus === "APPLIED"
+                  ? `Applied in HRMS${p.hrms?.appliedAt ? ` on ${formatDate(p.hrms.appliedAt)}` : ""}. Mark it passed once the leave is sanctioned.`
+                  : `Passed in HRMS${p.hrms?.passedAt ? ` on ${formatDate(p.hrms.passedAt)}` : ""}.`}
+            </p>
+            <LeaveHrmsButtons eventId={event.id} status={hrmsStatus} />
+          </CardContent>
+        </Card>
+      )}
 
       {detailRows.length > 0 && (
         <Card>
