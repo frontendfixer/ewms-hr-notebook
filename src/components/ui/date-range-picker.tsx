@@ -97,25 +97,27 @@ export function DateRangePicker({
       <input type="hidden" name={startName} value={start} required={required} />
       <input type="hidden" name={endName} value={end} required={endRequired} />
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            aria-labelledby={ariaLabelledBy}
-            aria-required={ariaRequired}
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            className={cn(
-              "h-10 w-full justify-start rounded-xl px-3 text-left font-normal",
-              !range?.from && "text-muted-foreground",
-              className,
-            )}
-          >
-            <CalendarIcon className="mr-2 h-4 w-4 shrink-0 opacity-60" />
-            {range?.from
-              ? formatDisplayDateRange(range.from, range.to)
-              : placeholder}
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button
+              id={id}
+              aria-labelledby={ariaLabelledBy}
+              aria-required={ariaRequired}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              className={cn(
+                "h-10 w-full justify-start rounded-xl px-3 text-left font-normal",
+                !range?.from && "text-muted-foreground",
+                className,
+              )}
+            />
+          }
+        >
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0 opacity-60" />
+          {range?.from
+            ? formatDisplayDateRange(range.from, range.to)
+            : placeholder}
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar

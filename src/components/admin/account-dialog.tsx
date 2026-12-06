@@ -268,19 +268,15 @@ export function AccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <button ref={triggerRef} type="button" className={triggerClassName}>
-          {children}
-        </button>
+      <DialogTrigger ref={triggerRef} className={triggerClassName}>
+        {children}
       </DialogTrigger>
       <DialogContent
-        onEscapeKeyDown={(e) => pending && e.preventDefault()}
-        onInteractOutside={(e) => pending && e.preventDefault()}
-        onCloseAutoFocus={(e) => {
-          if (!triggerRef.current?.isConnected) {
-            e.preventDefault();
-            focusResults();
-          }
+        // Escape and outside presses go through onOpenChange, which ignores them while pending.
+        finalFocus={() => {
+          if (triggerRef.current?.isConnected) return true;
+          focusResults();
+          return false;
         }}
       >
         <div className="flex items-start gap-3 px-4 pt-3 lg:px-5 lg:pt-1">
@@ -288,17 +284,19 @@ export function AccountDialog({
             <DialogTitle className="break-words">{account.name}</DialogTitle>
             <DialogDescription className="break-all">{account.email}</DialogDescription>
           </div>
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="-mr-2 h-11 w-11 shrink-0"
-              aria-label="Close"
-              disabled={pending}
-            >
-              <X className="h-5 w-5" aria-hidden />
-            </Button>
+          <DialogClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-mr-2 h-11 w-11 shrink-0"
+              />
+            }
+            aria-label="Close"
+            disabled={pending}
+          >
+            <X className="h-5 w-5" aria-hidden />
           </DialogClose>
         </div>
 
