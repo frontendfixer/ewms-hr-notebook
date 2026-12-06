@@ -7,6 +7,16 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { toastResult } from "@/lib/action-toast";
+import { Badge } from "@/components/ui/badge";
+import {
+  LeaveHrmsButtons,
+  MarkAllAppliedButton,
+} from "@/components/leaves/leave-hrms-control";
+import {
+  HRMS_PILL_LABELS,
+  HRMS_PILL_TONES,
+  type HrmsStatus,
+} from "@/lib/leave-hrms";
 import { formatDate } from "@/lib/utils";
 import { Award, ChevronRight, Palmtree, Plus } from "lucide-react";
 
@@ -20,9 +30,11 @@ type ManageLeavesViewProps = {
   };
   /** Credits still usable, soonest expiry first. */
   crCredits: { creditEventId: string; balance: number; expiresAt: Date | null; earnedAt: Date | null }[];
+  /** Leaves not yet passed in HRMS, soonest first. */
+  hrmsLeaves: { id: string; title: string; status: HrmsStatus }[];
 };
 
-export function ManageLeavesView({ balances, crCredits }: ManageLeavesViewProps) {
+export function ManageLeavesView({ balances, crCredits, hrmsLeaves }: ManageLeavesViewProps) {
   const router = useRouter();
 
   return (
@@ -91,6 +103,41 @@ export function ManageLeavesView({ balances, crCredits }: ManageLeavesViewProps)
           </Card>
         </Link>
       </div>
+
+      {hrmsLeaves.length > 0 && (
+        <Card>
+          <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+            <CardTitle className="text-base">To follow up in HRMS</CardTitle>
+            {hrmsLeaves.filter((l) => l.status === "NOT_APPLIED").length > 1 && (
+              <MarkAllAppliedButton
+                eventIds={hrmsLeaves.filter((l) => l.status === "NOT_APPLIED").map((l) => l.id)}
+              />
+            )}
+          </CardHeader>
+          <CardContent>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Leaves recorded here count only once you apply them in the HRMS
+              portal and they are passed. Tick each off as you go.
+            </p>
+            <ul className="divide-y divide-border/60">
+              {hrmsLeaves.map((l) => (
+                <li
+                  key={l.id}
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <Link href={`/timeline/${l.id}`} className="min-w-0 text-sm font-medium hover:underline">
+                    <span className="block truncate">{l.title}</span>
+                    <Badge variant={HRMS_PILL_TONES[l.status]} className="mt-1">
+                      {HRMS_PILL_LABELS[l.status]}
+                    </Badge>
+                  </Link>
+                  <LeaveHrmsButtons eventId={l.id} status={l.status} size="sm" />
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -6,6 +6,7 @@ import { eventKind } from "@/lib/domain-styles";
 import { summarizeEvent } from "@/lib/event-summary";
 import { requireUserId } from "@/lib/auth-server";
 import { isEditableEventType } from "@/lib/edit-rules";
+import { hrmsStatusOf } from "@/lib/leave-hrms";
 
 type EventCardProps = {
   id: string;
@@ -51,6 +52,12 @@ export async function EventCard({
     { claimStatus, crUsage },
   );
   return (
-    <EventRow id={id} kind={eventKind({ domain, eventType, payload })} summary={summary} editable={isEditableEventType(eventType)} />
+    <EventRow
+      id={id}
+      kind={eventKind({ domain, eventType, payload })}
+      summary={summary}
+      editable={isEditableEventType(eventType)}
+      hrmsStatus={eventType === "LEAVE_RECORDED" ? hrmsStatusOf(payload) : undefined}
+    />
   );
 }

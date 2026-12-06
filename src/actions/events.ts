@@ -22,6 +22,7 @@ import {
   restWeekdaySchema,
 } from "@/lib/validations/schemas";
 import { upsertUserSettings } from "@/lib/pay-settings";
+import { isHrmsStatus, type HrmsStatus } from "@/lib/leave-hrms";
 
 /**
  * Server actions return expected failures as values: Next.js replaces thrown
@@ -128,6 +129,35 @@ export async function recordLeave(formData: FormData) {
     );
     revalidateAll();
     return { id: leave.id, days: (leave.payload as { days?: number }).days ?? 0 };
+  });
+}
+
+/**
+ * Notes how far a leave has got in the HRMS portal: not applied, applied, or
+ * passed. `from` is the status the user saw; a stale tab is told to refresh.
+ */
+export async function setLeaveHrmsStatus(eventId: string, status: string, from?: string) {
+  return run(async () => {
+    const userId = await requireUserId();
+    if (!isHrmsStatus(status) || (from != null && !isHrmsStatus(from))) {
+      throw new Error("Unknown HRMS status");
+    }
+    await eventService.setLeaveHrmsStatus(userId, eventId, status, from as HrmsStatus | undefined);
+    revalidateAll();
+    return { status };
+  });
+}
+
+/** For leaves recorded before HRMS tracking: mark the listed unapplied ones as applied. */
+export async function markLeavesApplied(eventIds: string[]) {
+  return run(async () => {
+    const userId = await requireUserId();
+    if (!Array.isArray(eventIds) || eventIds.some((id) => typeof id !== "string")) {
+      throw new Error("Choose the leaves to mark");
+    }
+    const count = await eventService.markLeavesApplied(userId, eventIds);
+    revalidateAll();
+    return { count };
   });
 }
 

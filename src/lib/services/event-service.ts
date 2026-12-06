@@ -44,6 +44,12 @@ import { monthlyClaimService, replacedClaimOf } from "@/lib/services/monthly-cla
 import { isBalanceDeductingLeaveType, LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
 import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
 import { crEditConflict, editLockReason } from "@/lib/edit-rules";
+import {
+  carryHrmsOver,
+  hrmsStatusOf,
+  withHrmsStatus,
+  type HrmsStatus,
+} from "@/lib/leave-hrms";
 
 const LEAVE_ACCOUNT_MAP: Partial<Record<LeaveType, LedgerAccount>> = {
   CL: LedgerAccount.LEAVE_CL,
@@ -518,6 +524,17 @@ export const eventService = {
       }
     }
 
+    // Still the same leave after an edit: what was done in HRMS still holds.
+    const hrms = replaced
+      ? carryHrmsOver(replaced.payload, {
+          leaveType: input.leaveType,
+          startDate: start.toISOString(),
+          endDate: end.toISOString(),
+          duration: input.duration,
+          usesCr: input.usesCr,
+        })
+      : null;
+
     const correlationId = crypto.randomUUID();
     const rangeLabel = `${formatDate(start)}${end > start ? ` to ${formatDate(end)}` : ""}`;
     const halfLabel =
@@ -571,6 +588,7 @@ export const eventService = {
             calendarDays: count.calendarDays,
             excludedDays: count.excludedDays,
             usesCr: input.usesCr,
+            ...(hrms ? { hrms } : {}),
             ...(replaced ? { replacesEventId: replaced.id } : {}),
           },
         },
@@ -617,6 +635,70 @@ export const eventService = {
 
       return leave;
     }, INTERACTIVE_TX_OPTIONS);
+  },
+
+  /**
+   * Records how far a leave has got in the HRMS portal. It only moves the
+   * leave's own marker: balances and everything else on it stay as they are.
+   * `expectedFrom` is the status the user saw when they tapped; if the leave
+   * has moved on since (another tab), nothing changes.
+   */
+  async setLeaveHrmsStatus(
+    userId: string,
+    eventId: string,
+    status: HrmsStatus,
+    expectedFrom?: HrmsStatus,
+  ) {
+    const leave = await prisma.workEvent.findFirst({
+      where: {
+        id: eventId,
+        userId,
+        eventType: WorkEventType.LEAVE_RECORDED,
+        voidedAt: null,
+      },
+    });
+    if (!leave) throw new Error("Leave not found");
+    if (expectedFrom && hrmsStatusOf(leave.payload) !== expectedFrom) {
+      throw new Error("This leave was updated elsewhere. Refresh and try again.");
+    }
+    const written = await prisma.workEvent.updateMany({
+      where: { id: leave.id, userId, voidedAt: null },
+      data: { payload: withHrmsStatus(leave.payload, status) as Prisma.InputJsonObject },
+    });
+    if (written.count === 0) throw new Error("Leave not found");
+    return status;
+  },
+
+  /**
+   * Leaves recorded before HRMS tracking existed all read as "not applied".
+   * This marks the given ones applied in one go. Only leaves still unapplied
+   * are touched, so one recorded since the list was shown is left alone.
+   */
+  async markLeavesApplied(userId: string, eventIds: string[]) {
+    const wanted = new Set(eventIds);
+    const leaves = await this.getLeavesAwaitingHrms(userId);
+    const open = leaves.filter(
+      (l) => wanted.has(l.id) && hrmsStatusOf(l.payload) === "NOT_APPLIED",
+    );
+    await prisma.$transaction(
+      open.map((l) =>
+        prisma.workEvent.updateMany({
+          where: { id: l.id, userId, voidedAt: null },
+          data: { payload: withHrmsStatus(l.payload, "APPLIED") as Prisma.InputJsonObject },
+        }),
+      ),
+    );
+    return open.length;
+  },
+
+  /** Leaves not yet passed in HRMS, soonest first. */
+  async getLeavesAwaitingHrms(userId: string) {
+    const leaves = await prisma.workEvent.findMany({
+      where: { userId, eventType: WorkEventType.LEAVE_RECORDED, voidedAt: null },
+      select: { id: true, title: true, occurredAt: true, payload: true },
+      orderBy: { occurredAt: "asc" },
+    });
+    return leaves.filter((l) => hrmsStatusOf(l.payload) !== "PASSED");
   },
 
   async adjustLeaveBalances(userId: string, input: LeaveBalanceAdjustInput) {

@@ -19,6 +19,7 @@ import {
   TIMELINE_PAGE_SIZE,
 } from "@/lib/timeline-filters";
 import { describeTotals, totalEvents } from "@/lib/event-summary";
+import { hrmsStatusOf } from "@/lib/leave-hrms";
 import { formatMonthYear } from "@/lib/utils";
 
 const CLAIM_TYPES = ["NIGHT_DUTY_RECORDED", "TRAVEL_RECORDED"] as const;
@@ -40,9 +41,12 @@ export default async function TimelinePage({
     to,
     limit,
     rootOnly: true,
-    // Pending only concerns claims; asking for just those keeps the limit
-    // from being spent on CR and leave rows that would be filtered out.
-    ...(filters.type === "pending" ? { eventTypes: [...CLAIM_TYPES] } : {}),
+    // Pending is claims not yet paid and leaves not yet passed in HRMS; asking
+    // for just those keeps the limit from being spent on CR rows that would be
+    // filtered out.
+    ...(filters.type === "pending"
+      ? { eventTypes: [...CLAIM_TYPES, "LEAVE_RECORDED" as const] }
+      : {}),
   });
 
   // Claim status lives on the monthly settlement, so ask for the real thing
@@ -63,11 +67,13 @@ export default async function TimelinePage({
       claimStatus: claimStatuses.get(event.id) ?? null,
       crUsage: crUsage.get(event.id) ?? null,
     }))
-    .filter(({ claimStatus }) =>
-      filters.type === "pending"
-        ? claimStatus != null && claimStatus !== "PAID"
-        : true,
-    );
+    .filter(({ event, claimStatus }) => {
+      if (filters.type !== "pending") return true;
+      if (event.eventType === "LEAVE_RECORDED") {
+        return hrmsStatusOf(event.payload) !== "PASSED";
+      }
+      return claimStatus != null && claimStatus !== "PAID";
+    });
 
   const months: { label: string; rows: typeof rows }[] = [];
   for (const row of rows) {
