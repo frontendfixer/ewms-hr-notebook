@@ -25,7 +25,7 @@ export type EventSummary = {
   note?: string;
   /** Fades the row (a CR credit that has been spent). */
   muted?: boolean;
-  /** Date tile on the left: day number, numeric month and full accessible date, in India time. */
+  /** Date tile on the left: day number, abbreviated month (e.g. "Dec") and full accessible date, in India time. */
   tile: { day: string; month: string; fullDate: string };
 };
 
@@ -74,7 +74,7 @@ const dayFormat = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   timeZone: APP_TIME_ZONE,
 });
-const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "2-digit", timeZone: APP_TIME_ZONE });
+const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: APP_TIME_ZONE });
 const fullDateFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "full",
   timeZone: APP_TIME_ZONE,

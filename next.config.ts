@@ -12,6 +12,8 @@ const withSerwist = withSerwistInit({
   // /offline page reloads itself instead.
   cacheOnNavigation: false,
   reloadOnOnline: false,
+  // Registered by <UpdatePrompt>, which also needs to hear about waiting updates.
+  register: false,
   // The service worker is only built (and registered) for production builds.
   disable: process.env.NODE_ENV === "development",
 });

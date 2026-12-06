@@ -55,7 +55,7 @@ export function EventRow({
           )}
         >
           <span className="text-base font-semibold tabular-nums">{tile.day}</span>
-          <span className="mt-0.5 text-[11px] font-medium tabular-nums">
+          <span className="mt-0.5 text-[11px] font-medium">
             {tile.month}
           </span>
         </span>
