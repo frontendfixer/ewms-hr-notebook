@@ -19,6 +19,7 @@ import {
   onboardingBalancesSchema,
   holidaySchema,
   paySettingsSchema,
+  restWeekdaySchema,
 } from "@/lib/validations/schemas";
 import { upsertUserSettings } from "@/lib/pay-settings";
 
@@ -41,6 +42,7 @@ const FIELD_LABELS: Record<string, string> = {
   to: "the destination",
   date: "the date",
   name: "a name",
+  restWeekday: "your weekly rest day",
 };
 
 function friendlyError(error: unknown): string {
@@ -408,6 +410,17 @@ export async function updatePaySettings(formData: FormData) {
       [SETTING_KEYS.CR_EXPIRY_DAYS]: String(parsed.crExpiryDays ?? DEFAULT_CR_EXPIRY_DAYS),
       [SETTING_KEYS.CL_ENTITLEMENT]: parsed.clEntitlement?.toString() ?? "",
       [SETTING_KEYS.AUTO_LEAVE_CREDITS]: parsed.autoLeaveCredits ? "true" : "false",
+    });
+    revalidateAll();
+  });
+}
+
+export async function updateRestDay(formData: FormData) {
+  return run(async () => {
+    const userId = await requireUserId();
+    const restWeekday = restWeekdaySchema.parse(formData.get("restWeekday"));
+    await upsertUserSettings(userId, {
+      [SETTING_KEYS.REST_WEEKDAY]: String(restWeekday),
     });
     revalidateAll();
   });

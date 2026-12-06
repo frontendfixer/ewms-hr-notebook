@@ -10,11 +10,14 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { formatLocalDateValue, parseLocalDateValue } from "@/lib/date-values";
 import { recordHolidayWork } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
+import { WEEKDAY_NAMES } from "@/lib/rest-day";
 
 type AddCrFormProps = {
   /** `yyyy-MM-dd` → holiday name */
   holidays: Record<string, string>;
   expiryDays: number;
+  /** Weekly rest day as `Date.getDay()`. */
+  restWeekday: number;
   /** Pre-fills the form to replace an existing entry. */
   edit?: {
     eventId: string;
@@ -25,7 +28,7 @@ type AddCrFormProps = {
   };
 };
 
-export function AddCrForm({ holidays, expiryDays, edit }: AddCrFormProps) {
+export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrFormProps) {
   const router = useRouter();
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
@@ -38,8 +41,10 @@ export function AddCrForm({ holidays, expiryDays, edit }: AddCrFormProps) {
   const isFuture = parsed != null && parsed > new Date();
   const dayKind = !parsed
     ? null
-    : parsed.getDay() === 0
-      ? "Sunday"
+    : parsed.getDay() === restWeekday
+      ? restWeekday === 0
+        ? "Sunday"
+        : `Weekly rest day (${WEEKDAY_NAMES[restWeekday]})`
       : holidays[workDate]
         ? `Holiday — ${holidays[workDate]}`
         : null;
@@ -49,8 +54,8 @@ export function AddCrForm({ holidays, expiryDays, edit }: AddCrFormProps) {
       <CardHeader>
         <CardTitle>{edit ? "Edit CR" : "Add CR"}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Record work on a Sunday, holiday or your rostered rest day to earn
-          compensatory rest.
+          Record work on your weekly rest day ({WEEKDAY_NAMES[restWeekday]}),
+          a holiday or a rostered rest day to earn compensatory rest.
         </p>
       </CardHeader>
       <CardContent>
@@ -79,7 +84,7 @@ export function AddCrForm({ holidays, expiryDays, edit }: AddCrFormProps) {
                   ? "CR can only be recorded after the work is done."
                   : dayKind
                     ? `${dayKind} — eligible for CR.`
-                    : "Not a Sunday or a saved holiday."}
+                    : `Not your weekly rest day (${WEEKDAY_NAMES[restWeekday]}) or a saved holiday.`}
               </p>
             )}
           </div>
@@ -93,9 +98,13 @@ export function AddCrForm({ holidays, expiryDays, edit }: AddCrFormProps) {
                 className="mt-0.5 h-4 w-4 accent-primary"
               />
               <span>
-                This was my rostered weekly rest day
+                I was rostered off on this day
                 <span className="block text-xs text-muted-foreground">
-                  If it was a holiday,{" "}
+                  If your rest day has changed for good,{" "}
+                  <Link href="/settings" className="text-primary underline">
+                    update it in Settings
+                  </Link>
+                  . If it was a holiday,{" "}
                   <Link href="/settings/holidays" className="text-primary underline">
                     add it to your holiday calendar
                   </Link>{" "}

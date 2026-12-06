@@ -9,6 +9,7 @@ import { eventService, getCrExpiryDays } from "@/lib/services/event-service";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { getPaySettings } from "@/lib/pay-settings";
+import { getRestWeekday } from "@/lib/user-settings";
 import { leaveDayKey, type LeaveDurationValue } from "@/lib/calculations/leave";
 import {
   DEFAULT_NIGHT_DUTY_END,
@@ -28,19 +29,24 @@ type EditableEvent = Awaited<ReturnType<typeof eventService.getEditTarget>>;
 async function CrEdit({ userId, target }: { userId: string; target: EditableEvent }) {
   const { event, credit } = target;
   const p = event.payload as { dayKind?: string };
-  const [holidays, expiryDays] = await Promise.all([
+  const [holidays, expiryDays, restWeekday] = await Promise.all([
     prisma.publicHoliday.findMany({ where: { userId } }),
     getCrExpiryDays(userId),
+    getRestWeekday(userId),
   ]);
   return (
     <AddCrForm
       holidays={Object.fromEntries(holidays.map((h) => [leaveDayKey(h.date), h.name]))}
       expiryDays={expiryDays}
+      restWeekday={restWeekday}
       edit={{
         eventId: event.id,
         workDate: leaveDayKey(event.occurredAt),
         amount: Number((credit?.payload as { amount?: number } | undefined)?.amount ?? 1),
-        restDay: p.dayKind === "REST_DAY",
+        // An entry earned on a rest day stays one if the weekly rest day changes later.
+        restDay:
+          p.dayKind === "REST_DAY" ||
+          (p.dayKind === "SUNDAY" && event.occurredAt.getDay() !== restWeekday),
         remarks: event.remarks,
       }}
     />
@@ -64,7 +70,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
   // Leave out this leave's own postings so what it took counts as available.
   // Credits valid on its current start date stay listed; the form greys out
   // any that have expired by a newly picked date.
-  const [credits, balances, holidays, consumed] = await Promise.all([
+  const [credits, balances, holidays, consumed, restWeekday] = await Promise.all([
     ledgerService.getAvailableCrCredits(userId, prisma, start < today ? start : today, event.id),
     ledgerService.getBalances(userId, event.id),
     prisma.publicHoliday.findMany({ where: { userId }, select: { date: true } }),
@@ -77,6 +83,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
       },
       select: { payload: true },
     }),
+    getRestWeekday(userId),
   ]);
 
   return (
@@ -93,6 +100,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
           LHAP: balances.LEAVE_LHAP ?? 0,
         }}
         holidays={holidays.map((h) => leaveDayKey(h.date))}
+        restWeekday={restWeekday}
         edit={{
           eventId: event.id,
           selection: p.usesCr ? "USE_CR" : (p.leaveType ?? LeaveType.CL),

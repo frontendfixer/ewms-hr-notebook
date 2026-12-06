@@ -3,17 +3,19 @@ import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { leaveDayKey } from "@/lib/calculations/leave";
+import { getRestWeekday } from "@/lib/user-settings";
 import { LeaveWizard } from "@/components/flows/leave-wizard";
 import { Suspense } from "react";
 
 async function LeaveForm() {
   const userId = await requireUserId();
   await leaveAccrualService.ensureAccruals(userId);
-  const [credits, balances, holidays] = await Promise.all([
+  const [credits, balances, holidays, restWeekday] = await Promise.all([
     // Include credits that may still be valid for a leave dated later.
     ledgerService.getAvailableCrCredits(userId),
     ledgerService.getBalances(userId),
     prisma.publicHoliday.findMany({ where: { userId }, select: { date: true } }),
+    getRestWeekday(userId),
   ]);
   return (
     <Suspense fallback={<p className="p-4">Loading...</p>}>
@@ -29,6 +31,7 @@ async function LeaveForm() {
           LHAP: balances.LEAVE_LHAP ?? 0,
         }}
         holidays={holidays.map((h) => leaveDayKey(h.date))}
+        restWeekday={restWeekday}
       />
     </Suspense>
   );

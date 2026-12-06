@@ -76,8 +76,8 @@ export default async function InsightsPage() {
         <Stat
           icon={Calendar}
           domain="CR"
-          label="Sundays worked"
-          value={String(insights.sundaysWorkedThisYear)}
+          label="Rest days worked"
+          value={String(insights.restDaysWorkedThisYear)}
           hint="this year"
         />
         <Stat

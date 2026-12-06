@@ -46,12 +46,15 @@ export function LeaveWizard({
   credits,
   balances,
   holidays,
+  restWeekday,
   edit,
 }: {
   credits: CrCredit[];
   balances: LeaveBalances;
   /** `yyyy-MM-dd` keys of saved holidays. */
   holidays: string[];
+  /** Weekly rest day as `Date.getDay()`; skipped for CL and CR. */
+  restWeekday: number;
   /**
    * Pre-fills the form to replace an existing leave. `credits` and `balances`
    * should then already include what that leave used.
@@ -95,8 +98,9 @@ export function LeaveWizard({
     return countLeaveDays(start, end, effectiveDuration, {
       excludeHolidays: HOLIDAY_EXCLUDING_LEAVE.has(usesCr ? "CR" : selection),
       holidayKeys: new Set(holidays),
+      restWeekday,
     });
-  }, [start, end, effectiveDuration, usesCr, selection, holidays]);
+  }, [start, end, effectiveDuration, usesCr, selection, holidays, restWeekday]);
 
   const crPlan = useMemo(() => {
     if (!usesCr || !count || !start) return null;
@@ -252,7 +256,7 @@ export function LeaveWizard({
               </p>
               {count.excludedDays.length > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Not counted (Sunday/holiday):{" "}
+                  Not counted (rest day/holiday):{" "}
                   {count.excludedDays
                     .map((d) => formatShortDate(parseLocalDateValue(d) ?? d))
                     .join(", ")}

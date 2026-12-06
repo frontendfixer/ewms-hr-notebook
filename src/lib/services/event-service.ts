@@ -9,7 +9,8 @@ import {
 } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
-import { addDays, eachDayInclusive, formatDate, isSunday, startOfDay } from "@/lib/utils";
+import { addDays, eachDayInclusive, formatDate, startOfDay } from "@/lib/utils";
+import { isRestWeekday, WEEKDAY_NAMES } from "@/lib/rest-day";
 import {
   calculateNda,
   calculateTaAmount,
@@ -27,7 +28,7 @@ import {
   rangesOverlap,
 } from "@/lib/calculations/leave";
 import { getPaySettings, requirePaySettings, taRateOn } from "@/lib/pay-settings";
-import { getUserSetting } from "@/lib/user-settings";
+import { getRestWeekday, getUserSetting } from "@/lib/user-settings";
 import type {
   HolidayWorkInput,
   LeaveBalanceAdjustInput,
@@ -84,20 +85,28 @@ async function holidayKeysBetween(
   return new Map(holidays.map((h) => [leaveDayKey(h.date), h.name]));
 }
 
-/** Why a date earns CR: Sunday, a saved holiday, or a declared rostered rest day. */
+/**
+ * Why a date earns CR: the user's weekly rest day (Sunday unless changed in
+ * Settings), a saved holiday, or a one-off rostered rest day they declare.
+ */
 async function crDayKind(
   userId: string,
   workDate: Date,
   restDayConfirmed: boolean,
 ): Promise<{ kind: "SUNDAY" | "HOLIDAY" | "REST_DAY"; label: string }> {
   const d = startOfDay(workDate);
-  if (isSunday(d)) return { kind: "SUNDAY", label: "Sunday" };
+  const restWeekday = await getRestWeekday(userId);
+  if (isRestWeekday(d, restWeekday)) {
+    return restWeekday === 0
+      ? { kind: "SUNDAY", label: "Sunday" }
+      : { kind: "REST_DAY", label: "Rest day" };
+  }
   const holidays = await holidayKeysBetween(userId, d, d);
   const holiday = holidays.get(leaveDayKey(d));
   if (holiday) return { kind: "HOLIDAY", label: holiday };
   if (restDayConfirmed) return { kind: "REST_DAY", label: "Rest day" };
   throw new Error(
-    `${formatDate(d)} is not a Sunday or a saved holiday. Tick "rostered rest day" if you worked on your weekly rest, or add the holiday in Settings.`,
+    `${formatDate(d)} is not your weekly rest day (${WEEKDAY_NAMES[restWeekday]}) or a saved holiday. Tick "I was rostered off on this day" if your roster gave you that day off, or add the holiday in Settings.`,
   );
 }
 
@@ -415,19 +424,23 @@ export const eventService = {
     }, INTERACTIVE_TX_OPTIONS);
   },
 
-  /** Chargeable days for a leave request, skipping Sundays/holidays for CL and CR. */
+  /** Chargeable days for a leave request, skipping rest days/holidays for CL and CR. */
   async previewLeaveDays(
     userId: string,
     input: Pick<LeaveRecordInput, "leaveType" | "startDate" | "endDate" | "duration" | "usesCr">,
   ) {
     const kindKey = input.usesCr ? "CR" : input.leaveType;
     const excludeHolidays = HOLIDAY_EXCLUDING_LEAVE.has(kindKey);
-    const holidays = excludeHolidays
-      ? await holidayKeysBetween(userId, input.startDate, input.endDate)
-      : new Map<string, string>();
+    const [holidays, restWeekday] = await Promise.all([
+      excludeHolidays
+        ? holidayKeysBetween(userId, input.startDate, input.endDate)
+        : new Map<string, string>(),
+      getRestWeekday(userId),
+    ]);
     return countLeaveDays(input.startDate, input.endDate, input.duration, {
       excludeHolidays,
       holidayKeys: new Set(holidays.keys()),
+      restWeekday,
     });
   },
 
@@ -480,7 +493,7 @@ export const eventService = {
     const count = await this.previewLeaveDays(userId, input);
     const days = count.days;
     if (days <= 0) {
-      throw new Error("All selected dates are Sundays or holidays — no leave needed");
+      throw new Error("All selected dates are rest days or holidays — no leave needed");
     }
 
     const overlap = await this.findOverlappingLeave(

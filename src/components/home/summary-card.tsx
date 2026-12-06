@@ -158,9 +158,9 @@ export function SummaryCard({ insights }: { insights: InsightsData }) {
           <div className="flex items-start justify-between gap-3 text-xs">
             <p className="min-w-0 text-muted-foreground">
               <span className="font-medium text-foreground">
-                {insights.sundaysWorkedThisYear}
+                {insights.restDaysWorkedThisYear}
               </span>{" "}
-              Sundays worked ·{" "}
+              rest days worked ·{" "}
               <span className="font-medium text-foreground">
                 {insights.avgNightDutyPerMonth}
               </span>{" "}

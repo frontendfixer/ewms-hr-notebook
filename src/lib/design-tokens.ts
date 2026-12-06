@@ -115,6 +115,8 @@ export const SETTING_KEYS = {
   /** Blank = derive the daily allowance from pay level and DA. */
   TA_RATE_OVERRIDE: "taRateOverride",
   AUTO_LEAVE_CREDITS: "autoLeaveCredits",
+  /** Weekly rest day as `Date.getDay()`; absent = Sunday. */
+  REST_WEEKDAY: "restWeekday",
 } as const;
 
 export const LEDGER_ACCOUNT_LABELS: Record<string, string> = {

@@ -21,7 +21,7 @@ export const CR_DAY_KINDS = ["SUNDAY", "HOLIDAY", "REST_DAY"] as const;
 
 export const holidayWorkSchema = z.object({
   workDate: z.coerce.date(),
-  /** Required when the date is neither a Sunday nor a saved holiday. */
+  /** Required when the date is neither the weekly rest day nor a saved holiday. */
   restDayConfirmed: z.boolean().default(false),
   amount: z.coerce
     .number()
@@ -132,6 +132,12 @@ export const profileSchema = z.object({
   payLevel: optionalNumber.pipe(z.number().int().min(1).max(18).optional()),
   basicPay: optionalNumber.pipe(z.number().min(0).optional()),
 });
+
+/** Weekly rest day as `Date.getDay()` (0 = Sunday … 6 = Saturday). */
+export const restWeekdaySchema = z.preprocess(
+  (v) => (v == null || (typeof v === "string" && v.trim() === "") ? undefined : v),
+  z.coerce.number().int().min(0).max(6),
+);
 
 export const onboardingBalancesSchema = z.object({
   clBalance: z.coerce.number().min(0).default(8),
