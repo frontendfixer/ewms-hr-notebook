@@ -1,3 +1,4 @@
+import { EVENT_ICONS } from "@/components/event-icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -326,7 +327,7 @@ function Row({
   value,
   pill,
 }: {
-  title: string;
+  title: ReactNode;
   meta: string[];
   note?: string | null;
   value?: string;
@@ -502,15 +503,24 @@ export function LeaveSection({ rows, monthKey }: { rows: LeaveRow[]; monthKey: s
       monthKey={monthKey}
       empty="none this month"
     >
-      {rows.map((r) => (
-        <Row
-          key={`${r.type}-${r.startDate.toISOString()}`}
-          title={leaveTitle(r.type)}
-          meta={[leaveRange(r)]}
-          note={r.reason}
-          value={days(r.days)}
-        />
-      ))}
+      {rows.map((r) => {
+        const kind = r.type === "CR" ? "CR_LEAVE" : "LEAVE";
+        const Icon = EVENT_ICONS[kind];
+        return (
+          <Row
+            key={`${r.type}-${r.startDate.toISOString()}`}
+            title={
+              <span className={cn("inline-flex items-center gap-1.5", DOMAIN_STYLES[kind].label)}>
+                <Icon className="size-3.5 shrink-0" aria-hidden />
+                {leaveTitle(r.type)}
+              </span>
+            }
+            meta={[leaveRange(r)]}
+            note={r.reason}
+            value={days(r.days)}
+          />
+        );
+      })}
     </Section>
   );
 }

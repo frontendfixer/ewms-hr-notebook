@@ -1,20 +1,12 @@
 import Link from "next/link";
-import type { EventDomain } from "@/generated/prisma/client";
-import { Award, Moon, NotebookText, Palmtree, Sun, Train } from "lucide-react";
+import { EVENT_ICONS } from "@/components/event-icons";
+import { NotebookText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EventActions } from "@/components/timeline/event-actions";
-import { DOMAIN_STYLES, USED_CR_STYLES } from "@/lib/design-tokens";
+import { type EventKind, DOMAIN_STYLES, USED_CR_STYLES } from "@/lib/design-tokens";
 import type { EventSummary } from "@/lib/event-summary";
 import { cn } from "@/lib/utils";
-
-const DOMAIN_ICONS: Record<EventDomain, typeof Sun> = {
-  CR: Award,
-  LEAVE: Palmtree,
-  NIGHT_DUTY: Moon,
-  TRAVEL: Train,
-  META: Sun,
-};
 
 /** A group of rows in one card, divided by hairlines. */
 export function EventList({
@@ -35,17 +27,17 @@ export function EventList({
  */
 export function EventRow({
   id,
-  domain,
+  kind,
   summary,
   editable,
 }: {
   id: string;
-  domain: EventDomain;
+  kind: EventKind;
   summary: EventSummary;
   editable: boolean;
 }) {
-  const Icon = DOMAIN_ICONS[domain];
-  const styles = DOMAIN_STYLES[domain];
+  const Icon = EVENT_ICONS[kind];
+  const styles = DOMAIN_STYLES[kind];
   const { muted, tile, headline, meta, value, pill, note } = summary;
 
   return (
@@ -55,14 +47,16 @@ export function EventRow({
         className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 active:bg-accent/60"
       >
         <span
+          role="img"
+          aria-label={tile.fullDate}
           className={cn(
             "flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
             muted ? USED_CR_STYLES.icon : styles.icon,
           )}
         >
           <span className="text-base font-semibold tabular-nums">{tile.day}</span>
-          <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wide opacity-80">
-            {tile.weekday}
+          <span className="mt-0.5 text-[11px] font-medium tabular-nums">
+            {tile.month}
           </span>
         </span>
 
@@ -123,7 +117,7 @@ export function EventRow({
       </Link>
       <EventActions
         id={id}
-        label={`${headline}, ${tile.weekday} ${tile.day}`}
+        label={`${headline}, ${tile.fullDate}`}
         editable={editable}
       />
     </div>

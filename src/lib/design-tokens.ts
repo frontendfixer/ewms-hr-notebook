@@ -8,9 +8,12 @@ export const STATUS_COLORS = {
   muted: "text-muted-foreground bg-muted border-border",
 } as const;
 
-export const DOMAIN_LABELS: Record<EventDomain, string> = {
+export type EventKind = EventDomain | "CR_LEAVE";
+
+export const DOMAIN_LABELS: Record<EventKind, string> = {
   CR: "CR",
   LEAVE: "Leave",
+  CR_LEAVE: "CR leave",
   NIGHT_DUTY: "Night Duty",
   TRAVEL: "Travel",
   META: "Other",
@@ -18,7 +21,7 @@ export const DOMAIN_LABELS: Record<EventDomain, string> = {
 
 /** Shared domain palette — card, icon, chips, calendar dots, report bars. */
 export const DOMAIN_STYLES: Record<
-  EventDomain,
+  EventKind,
   {
     card: string;
     border: string;
@@ -33,10 +36,10 @@ export const DOMAIN_STYLES: Record<
   CR: {
     card: "bg-emerald-500/10",
     border: "border-emerald-500/20",
-    icon: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
-    label: "text-emerald-700 dark:text-emerald-300",
+    icon: "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300",
+    label: "text-emerald-800 dark:text-emerald-300",
     ring: "ring-emerald-500/20",
-    dot: "bg-emerald-500",
+    dot: "bg-emerald-600 dark:bg-emerald-400",
     bar: "bg-emerald-500",
     chipActive: "border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
   },
@@ -46,9 +49,19 @@ export const DOMAIN_STYLES: Record<
     icon: "bg-rose-500/20 text-rose-700 dark:text-rose-300",
     label: "text-rose-700 dark:text-rose-300",
     ring: "ring-rose-500/20",
-    dot: "bg-rose-500",
+    dot: "bg-rose-600 dark:bg-rose-400",
     bar: "bg-rose-500",
     chipActive: "border-rose-500/40 bg-rose-500/15 text-rose-800 dark:text-rose-200",
+  },
+  CR_LEAVE: {
+    card: "bg-cyan-500/10",
+    border: "border-cyan-500/20",
+    icon: "bg-cyan-500/20 text-cyan-800 dark:text-cyan-300",
+    label: "text-cyan-800 dark:text-cyan-300",
+    ring: "ring-cyan-500/20",
+    dot: "bg-cyan-600 dark:bg-cyan-400",
+    bar: "bg-cyan-500",
+    chipActive: "border-cyan-500/40 bg-cyan-500/15 text-cyan-800 dark:text-cyan-200",
   },
   NIGHT_DUTY: {
     card: "bg-blue-500/10",
@@ -56,7 +69,7 @@ export const DOMAIN_STYLES: Record<
     icon: "bg-blue-500/20 text-blue-700 dark:text-blue-300",
     label: "text-blue-700 dark:text-blue-300",
     ring: "ring-blue-500/20",
-    dot: "bg-blue-500",
+    dot: "bg-blue-600 dark:bg-blue-400",
     bar: "bg-blue-500",
     chipActive: "border-blue-500/40 bg-blue-500/15 text-blue-800 dark:text-blue-200",
   },
@@ -66,14 +79,14 @@ export const DOMAIN_STYLES: Record<
     icon: "bg-amber-500/20 text-amber-800 dark:text-amber-300",
     label: "text-amber-800 dark:text-amber-300",
     ring: "ring-amber-500/20",
-    dot: "bg-amber-500",
+    dot: "bg-amber-600 dark:bg-amber-400",
     bar: "bg-amber-500",
     chipActive: "border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200",
   },
   META: {
     card: "bg-muted/40",
     border: "border-border",
-    icon: "bg-muted text-muted-foreground",
+    icon: "bg-muted text-zinc-600 dark:text-zinc-300",
     label: "text-muted-foreground",
     ring: "ring-border",
     dot: "bg-muted-foreground",
@@ -115,6 +128,8 @@ export const SETTING_KEYS = {
   /** Blank = derive the daily allowance from pay level and DA. */
   TA_RATE_OVERRIDE: "taRateOverride",
   AUTO_LEAVE_CREDITS: "autoLeaveCredits",
+  /** Weekly rest day as `Date.getDay()`; absent = Sunday. */
+  REST_WEEKDAY: "restWeekday",
 } as const;
 
 export const LEDGER_ACCOUNT_LABELS: Record<string, string> = {

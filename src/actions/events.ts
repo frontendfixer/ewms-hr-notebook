@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { requireUserId, ensureProfile } from "@/lib/auth-server";
 import { eventService } from "@/lib/services/event-service";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
-import { LedgerAccount, WorkEventType, EventDomain } from "@/generated/prisma/client";
+import { type Prisma, LedgerAccount, WorkEventType, EventDomain } from "@/generated/prisma/client";
 import { SETTING_KEYS, DEFAULT_CR_EXPIRY_DAYS } from "@/lib/design-tokens";
 import {
   holidayWorkSchema,
@@ -16,9 +16,10 @@ import {
   travelSchema,
   statusTransitionSchema,
   profileSchema,
-  onboardingBalancesSchema,
+  onboardingSchema,
   holidaySchema,
   paySettingsSchema,
+  restWeekdaySchema,
 } from "@/lib/validations/schemas";
 import { upsertUserSettings } from "@/lib/pay-settings";
 
@@ -41,6 +42,7 @@ const FIELD_LABELS: Record<string, string> = {
   to: "the destination",
   date: "the date",
   name: "a name",
+  restWeekday: "your weekly rest day",
 };
 
 function friendlyError(error: unknown): string {
@@ -225,10 +227,9 @@ export async function voidEvent(eventId: string, reason?: string) {
   });
 }
 
-async function saveProfile(userId: string, formData: FormData) {
+async function saveProfile(userId: string, formData: FormData, tx: Prisma.TransactionClient, settings: Record<string, string> = {}) {
   const parsed = profileSchema.parse({
     name: formData.get("name"),
-    personnelNo: formData.get("personnelNo")?.toString() ?? "",
     designation: formData.get("designation")?.toString() ?? "",
     department: formData.get("department")?.toString() ?? "",
     joinDate: nullableString(formData.get("joinDate")),
@@ -236,33 +237,37 @@ async function saveProfile(userId: string, formData: FormData) {
     basicPay: nullableString(formData.get("basicPay")),
   });
 
-  await prisma.user.update({
+  await tx.user.update({
     where: { id: userId },
     data: { name: parsed.name },
   });
 
   const profileData = {
-    personnelNo: parsed.personnelNo || null,
     designation: parsed.designation || null,
     department: parsed.department || null,
-    joinDate: parsed.joinDate ?? null,
+    ...(formData.has("joinDate") && { joinDate: parsed.joinDate ?? null }),
   };
-  await prisma.userProfile.upsert({
+  await tx.userProfile.upsert({
     where: { userId },
     create: { userId, ...profileData },
     update: profileData,
   });
 
-  const pay: Record<string, string> = {};
+  const pay = { ...settings };
   if (parsed.payLevel != null) pay[SETTING_KEYS.PAY_LEVEL] = String(parsed.payLevel);
   if (parsed.basicPay != null) pay[SETTING_KEYS.BASIC_PAY] = String(parsed.basicPay);
-  if (Object.keys(pay).length > 0) await upsertUserSettings(userId, pay);
+  // Onboarding and the Profile page both send the weekly rest day.
+  const restWeekday = formData.get("restWeekday");
+  if (restWeekday != null && restWeekday !== "") {
+    pay[SETTING_KEYS.REST_WEEKDAY] = String(restWeekdaySchema.parse(restWeekday));
+  }
+  if (Object.keys(pay).length > 0) await upsertUserSettings(userId, pay, tx);
 }
 
 export async function updateProfile(formData: FormData) {
   return run(async () => {
     const userId = await requireUserId();
-    await saveProfile(userId, formData);
+    await prisma.$transaction(tx => saveProfile(userId, formData, tx), INTERACTIVE_TX_OPTIONS);
     revalidateAll();
   });
 }
@@ -270,31 +275,22 @@ export async function updateProfile(formData: FormData) {
 export async function completeOnboarding(formData: FormData) {
   return run(async () => {
     const userId = await requireUserId();
-    const balances = onboardingBalancesSchema.parse({
-      clBalance: formData.get("clBalance"),
-      lapBalance: formData.get("lapBalance"),
-      lhapBalance: formData.get("lhapBalance"),
-    });
-
     const profile = await ensureProfile(userId);
     if (profile.onboardingDone) return;
-    await saveProfile(userId, formData);
+    const balances = onboardingSchema.parse(Object.fromEntries(formData));
+    const settings: Record<string, string> = {};
+    if (balances.crExpiryDays != null) settings[SETTING_KEYS.CR_EXPIRY_DAYS] = String(balances.crExpiryDays);
+    if (balances.clEntitlement != null) settings[SETTING_KEYS.CL_ENTITLEMENT] = String(balances.clEntitlement);
+    if (balances.autoLeaveCredits) settings[SETTING_KEYS.AUTO_LEAVE_CREDITS] = balances.autoLeaveCredits;
 
     await prisma.$transaction(async (tx) => {
-      await tx.userProfile.update({
-        where: { userId },
+      const claimed = await tx.userProfile.updateMany({
+        where: { userId, onboardingDone: false },
         data: { onboardingDone: true },
       });
-
-      await tx.userSetting.upsert({
-        where: { userId_key: { userId, key: SETTING_KEYS.CR_EXPIRY_DAYS } },
-        create: {
-          userId,
-          key: SETTING_KEYS.CR_EXPIRY_DAYS,
-          value: String(DEFAULT_CR_EXPIRY_DAYS),
-        },
-        update: {},
-      });
+      if (!claimed.count) return;
+      formData.set("name", balances.name);
+      await saveProfile(userId, formData, tx, settings);
 
       const setupEvent = await tx.workEvent.create({
         data: {
@@ -408,6 +404,17 @@ export async function updatePaySettings(formData: FormData) {
       [SETTING_KEYS.CR_EXPIRY_DAYS]: String(parsed.crExpiryDays ?? DEFAULT_CR_EXPIRY_DAYS),
       [SETTING_KEYS.CL_ENTITLEMENT]: parsed.clEntitlement?.toString() ?? "",
       [SETTING_KEYS.AUTO_LEAVE_CREDITS]: parsed.autoLeaveCredits ? "true" : "false",
+    });
+    revalidateAll();
+  });
+}
+
+export async function updateRestDay(formData: FormData) {
+  return run(async () => {
+    const userId = await requireUserId();
+    const restWeekday = restWeekdaySchema.parse(formData.get("restWeekday"));
+    await upsertUserSettings(userId, {
+      [SETTING_KEYS.REST_WEEKDAY]: String(restWeekday),
     });
     revalidateAll();
   });

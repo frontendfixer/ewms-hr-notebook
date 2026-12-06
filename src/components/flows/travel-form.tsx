@@ -117,12 +117,14 @@ export function TravelForm({
               <Input
                 id="ta-from"
                 name="from"
-                placeholder="e.g. HWH (HQ)"
+                placeholder="Optional"
                 defaultValue={edit?.from}
               />
             </div>
             <div>
-              <Label htmlFor="ta-to">To (destination)</Label>
+              <Label htmlFor="ta-to" required>
+                To (destination)
+              </Label>
               <Input
                 id="ta-to"
                 name="to"
@@ -134,8 +136,12 @@ export function TravelForm({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Left HQ on</Label>
+              <Label id="ta-journey-label" required>
+                Left HQ on
+              </Label>
               <DatePicker
+                aria-labelledby="ta-journey-label"
+                aria-required
                 name="journeyDate"
                 required
                 placeholder="Date"
@@ -176,6 +182,11 @@ export function TravelForm({
           {computed && "error" in computed && (
             <p className="text-xs text-destructive">{computed.error}</p>
           )}
+          {!!departureTime !== !!returnTime && (
+            <p className="text-xs text-muted-foreground">
+              Add both times to calculate the allowance.
+            </p>
+          )}
           <div>
             <Label htmlFor="ta-purpose">Purpose</Label>
             <Input
@@ -208,7 +219,9 @@ export function TravelForm({
             </label>
             {manual && (
               <div className="mt-3">
-                <Label htmlFor="ta-percent">Claim (%)</Label>
+                <Label htmlFor="ta-percent" required>
+                  Claim (%)
+                </Label>
                 <Input
                   id="ta-percent"
                   name="claimPercent"
@@ -221,7 +234,7 @@ export function TravelForm({
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   Per calendar day: up to 6 h away = 30%, 6–12 h = 70%, over 12 h =
-                  100%. Add the days (e.g. 170 for a full day + 70%).
+                  100%. Add the days (e.g. 170 for a full day + 70%). Up to 3000%.
                 </p>
               </div>
             )}

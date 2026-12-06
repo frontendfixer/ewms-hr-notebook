@@ -14,19 +14,11 @@ import { Card } from "@/components/ui/card";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
 import { APP_TIME_ZONE, cn, formatCurrency, formatShortDate } from "@/lib/utils";
 import type { FeedItem } from "@/lib/services/feed-service";
-import type { EventDomain } from "@/generated/prisma/client";
+import { EVENT_ICONS } from "@/components/event-icons";
 
 type Reminder = Extract<FeedItem, { type: "REMINDER" }>;
 type Activity = Extract<FeedItem, { type: "ACTIVITY" }>;
 type Upcoming = Extract<FeedItem, { type: "UPCOMING" }>;
-
-const DOMAIN_ICONS = {
-  CR: Award,
-  LEAVE: Palmtree,
-  NIGHT_DUTY: Moon,
-  TRAVEL: Train,
-  META: CalendarDays,
-} satisfies Record<EventDomain, typeof Award>;
 
 /** Balances can carry halves (0.5 CR); drop float noise but keep the half. */
 function formatDays(value: number): string {
@@ -297,8 +289,8 @@ export function RecentActivity({ items }: { items: Activity[] }) {
       </div>
       <Card className="divide-y divide-border/60 overflow-hidden">
         {items.map((item, i) => {
-          const Icon = DOMAIN_ICONS[item.domain];
-          const styles = DOMAIN_STYLES[item.domain];
+          const Icon = EVENT_ICONS[item.kind];
+          const styles = DOMAIN_STYLES[item.kind];
           return (
             <Link
               key={item.id}

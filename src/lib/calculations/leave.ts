@@ -2,8 +2,8 @@
  * Leave and compensatory-rest (CR) rules that do not touch the database.
  *
  * - CL: 8 days per calendar year (10 for staff not entitled to all public
- *   holidays); unavailed CL lapses on 31 Dec. Sundays and holidays falling
- *   inside a CL spell are not counted.
+ *   holidays); unavailed CL lapses on 31 Dec. The weekly rest day (Sunday
+ *   unless set otherwise) and holidays inside a CL spell are not counted.
  * - LAP: 15 days credited in advance on 1 Jan and 1 Jul; accumulation capped
  *   at 300 days. LHAP: 10 days credited on 1 Jan and 1 Jul.
  */
@@ -15,7 +15,7 @@ export const LAP_MAX_ACCUMULATION = 300;
 
 export type LeaveDurationValue = "FULL" | "FIRST_HALF" | "SECOND_HALF";
 
-/** Leave kinds whose spell skips Sundays and holidays when counting days. */
+/** Leave kinds whose spell skips the weekly rest day and holidays when counting days. */
 export const HOLIDAY_EXCLUDING_LEAVE = new Set(["CL", "CR"]);
 
 function dayKey(date: Date): string {
@@ -48,13 +48,18 @@ export type LeaveDayCount = {
 
 /**
  * Count chargeable leave days. Half-day leave is only valid for a single date.
- * `holidayKeys` holds `yyyy-MM-dd` keys of holidays the user observes.
+ * `holidayKeys` holds `yyyy-MM-dd` keys of holidays the user observes;
+ * `restWeekday` is the weekly rest day (`Date.getDay()`, default Sunday).
  */
 export function countLeaveDays(
   start: Date,
   end: Date,
   duration: LeaveDurationValue,
-  options: { excludeHolidays: boolean; holidayKeys?: Set<string> } = {
+  options: {
+    excludeHolidays: boolean;
+    holidayKeys?: Set<string>;
+    restWeekday?: number;
+  } = {
     excludeHolidays: false,
   },
 ): LeaveDayCount {
@@ -65,7 +70,8 @@ export function countLeaveDays(
     const key = dayKey(day);
     if (
       options.excludeHolidays &&
-      (day.getDay() === 0 || options.holidayKeys?.has(key))
+      (day.getDay() === (options.restWeekday ?? 0) ||
+        options.holidayKeys?.has(key))
     ) {
       excludedDays.push(key);
       continue;

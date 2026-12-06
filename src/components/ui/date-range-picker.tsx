@@ -20,6 +20,9 @@ import { cn } from "@/lib/utils";
 type DateRangePickerProps = {
   startName: string;
   endName: string;
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-required"?: boolean;
   required?: boolean;
   defaultStart?: string;
   defaultEnd?: string;
@@ -48,6 +51,9 @@ function toRange(start: string, end: string): DateRange | undefined {
 export function DateRangePicker({
   startName,
   endName,
+  id,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-required": ariaRequired,
   required,
   defaultStart = "",
   defaultEnd = "",
@@ -93,6 +99,9 @@ export function DateRangePicker({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
+            aria-labelledby={ariaLabelledBy}
+            aria-required={ariaRequired}
             type="button"
             variant="outline"
             disabled={disabled}

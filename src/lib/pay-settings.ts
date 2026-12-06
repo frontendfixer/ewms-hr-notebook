@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { SETTING_KEYS } from "@/lib/design-tokens";
 import { DEFAULT_CL_ENTITLEMENT } from "@/lib/calculations/leave";
 import {
@@ -77,16 +78,21 @@ export async function requirePaySettings(userId: string): Promise<PaySettings> {
 export async function upsertUserSettings(
   userId: string,
   entries: Record<string, string>,
+  tx?: Prisma.TransactionClient,
 ) {
-  await prisma.$transaction(
-    Object.entries(entries).map(([key, value]) =>
-      value === ""
-        ? prisma.userSetting.deleteMany({ where: { userId, key } })
-        : prisma.userSetting.upsert({
-            where: { userId_key: { userId, key } },
-            create: { userId, key, value },
-            update: { value },
-          }),
-    ),
-  );
+  const write = async (client: Prisma.TransactionClient) => {
+    for (const [key, value] of Object.entries(entries)) {
+      if (value === "") {
+        await client.userSetting.deleteMany({ where: { userId, key } });
+      } else {
+        await client.userSetting.upsert({
+          where: { userId_key: { userId, key } },
+          create: { userId, key, value },
+          update: { value },
+        });
+      }
+    }
+  };
+  if (tx) await write(tx);
+  else await prisma.$transaction(write, INTERACTIVE_TX_OPTIONS);
 }

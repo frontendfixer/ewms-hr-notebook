@@ -20,13 +20,25 @@ export const Input = forwardRef<
 
 export function Label({
   className,
+  required,
+  children,
   ...props
-}: React.LabelHTMLAttributes<HTMLLabelElement>) {
+}: React.LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
   return (
     <label
       className={cn("text-sm font-medium leading-none", className)}
       {...props}
-    />
+    >
+      {children}
+      {required && (
+        <>
+          <span aria-hidden="true" className="text-destructive">
+            {" "}*
+          </span>
+          <span className="sr-only"> (required)</span>
+        </>
+      )}
+    </label>
   );
 }
 

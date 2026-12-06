@@ -11,7 +11,7 @@ import { DeleteEventButton } from "@/components/timeline/delete-event-button";
 import { claimStatusBadge } from "@/components/ui/badge";
 import { formatCurrencyExact, formatDate, cn } from "@/lib/utils";
 import { DOMAIN_LABELS, LEDGER_ACCOUNT_LABELS } from "@/lib/design-tokens";
-import { domainCardClass, domainLabelClass } from "@/lib/domain-styles";
+import { domainCardClass, domainLabelClass, eventKind } from "@/lib/domain-styles";
 import { WorkEventType } from "@/generated/prisma/client";
 import { ArrowLeft, Lock, Pencil } from "lucide-react";
 
@@ -101,6 +101,7 @@ export default async function EventDetailPage({
     ? (await eventService.getEditTarget(userId, event.id)).reason
     : undefined;
 
+  const kind = eventKind(event);
   const p = event.payload as ClaimPayload;
   const money = (n?: number) => (n != null ? formatCurrencyExact(n) : undefined);
 
@@ -147,9 +148,9 @@ export default async function EventDetailPage({
         <ArrowLeft className="h-4 w-4" />
         Timeline
       </Link>
-      <div className={cn("rounded-xl p-4", domainCardClass(event.domain))}>
-        <p className={cn("text-sm font-medium", domainLabelClass(event.domain))}>
-          {DOMAIN_LABELS[event.domain]}
+      <div className={cn("rounded-xl p-4", domainCardClass(kind))}>
+        <p className={cn("text-sm font-medium", domainLabelClass(kind))}>
+          {DOMAIN_LABELS[kind]}
         </p>
         <h1 className="text-2xl font-bold">{event.title}</h1>
         <p className="text-sm text-muted-foreground">

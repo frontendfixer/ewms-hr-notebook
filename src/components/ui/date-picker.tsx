@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 type DatePickerProps = {
   name: string;
   id?: string;
+  "aria-labelledby"?: string;
+  "aria-required"?: boolean;
   required?: boolean;
   defaultValue?: string;
   value?: string;
@@ -35,6 +37,8 @@ type DatePickerProps = {
 export function DatePicker({
   name,
   id,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-required": ariaRequired,
   required,
   defaultValue,
   value: controlledValue,
@@ -64,6 +68,8 @@ export function DatePicker({
         <PopoverTrigger asChild>
           <Button
             id={id}
+            aria-labelledby={ariaLabelledBy}
+            aria-required={ariaRequired}
             type="button"
             variant="outline"
             disabled={disabled}

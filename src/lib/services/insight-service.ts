@@ -5,6 +5,15 @@ import { format } from "date-fns";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 
+/**
+ * Whether a CR entry was earned on a rest day: a weekly rest day, not a
+ * holiday or an ordinary working day. Entries from before dayKind was stored
+ * were all Sundays or holidays, so they fall back to the date.
+ */
+export function isRestDayWorked(kind: string | undefined, occurredAt: Date): boolean {
+  return kind ? kind === "SUNDAY" || kind === "REST_DAY" : isSunday(occurredAt);
+}
+
 export type MonthStats = {
   cr: number;
   leave: number;
@@ -24,7 +33,8 @@ export type YearToDateStats = {
 export type InsightsData = {
   monthLabel: string;
   thisMonth: MonthStats;
-  sundaysWorkedThisYear: number;
+  /** CR earned on a weekly or rostered rest day (not a holiday) this year. */
+  restDaysWorkedThisYear: number;
   mostVisited: string | null;
   mostVisitedCount: number;
   avgNightDutyPerMonth: number;
@@ -46,7 +56,7 @@ export const insightService = {
       },
     });
 
-    let sundaysWorked = 0;
+    let restDaysWorked = 0;
     const destinations: Record<string, number> = {};
     const thisMonth: MonthStats = {
       cr: 0,
@@ -66,8 +76,9 @@ export const insightService = {
     for (const e of events) {
       const inMonth = e.occurredAt >= monthStart;
 
-      if (e.eventType === WorkEventType.HOLIDAY_WORK_RECORDED && isSunday(e.occurredAt)) {
-        sundaysWorked++;
+      if (e.eventType === WorkEventType.HOLIDAY_WORK_RECORDED) {
+        const kind = (e.payload as { dayKind?: string } | null)?.dayKind;
+        if (isRestDayWorked(kind, e.occurredAt)) restDaysWorked++;
       }
 
       if (e.eventType === WorkEventType.CR_CREDIT_ISSUED) {
@@ -139,7 +150,7 @@ export const insightService = {
     return {
       monthLabel: format(now, "MMMM yyyy"),
       thisMonth,
-      sundaysWorkedThisYear: sundaysWorked,
+      restDaysWorkedThisYear: restDaysWorked,
       mostVisited: topDestination?.[0] ?? null,
       mostVisitedCount: topDestination?.[1] ?? 0,
       avgNightDutyPerMonth,

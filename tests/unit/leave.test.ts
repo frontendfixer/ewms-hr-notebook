@@ -25,6 +25,16 @@ describe("countLeaveDays", () => {
     expect(result.excludedDays).toEqual(["2026-11-08", "2026-11-09"]);
   });
 
+  it("skips the user's rest day instead of Sunday when set", () => {
+    // Fri 6 – Mon 9 Nov 2026 with Saturday as the weekly rest day.
+    const result = countLeaveDays(d(2026, 11, 6), d(2026, 11, 9), "FULL", {
+      excludeHolidays: true,
+      restWeekday: 6,
+    });
+    expect(result.days).toBe(3);
+    expect(result.excludedDays).toEqual(["2026-11-07"]);
+  });
+
   it("counts half a day", () => {
     expect(countLeaveDays(d(2026, 11, 6), d(2026, 11, 6), "FIRST_HALF").days).toBe(0.5);
   });

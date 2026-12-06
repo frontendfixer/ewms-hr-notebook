@@ -1,4 +1,6 @@
-import { ClaimStatus, EventDomain, WorkEventType } from "@/generated/prisma/client";
+import { ClaimStatus, type EventDomain, WorkEventType } from "@/generated/prisma/client";
+import type { EventKind } from "@/lib/design-tokens";
+import { eventKind } from "@/lib/domain-styles";
 import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
@@ -34,6 +36,7 @@ export type FeedItem =
       id: string;
       title: string;
       domain: EventDomain;
+      kind: EventKind;
       occurredAt: Date;
     };
 
@@ -166,6 +169,7 @@ export const feedService = {
         id: e.id,
         title: e.title,
         domain: e.domain,
+        kind: eventKind(e),
         occurredAt: e.occurredAt,
       });
     }
