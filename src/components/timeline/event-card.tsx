@@ -2,6 +2,7 @@ import type { EventDomain } from "@/generated/prisma/client";
 import { EventRow } from "@/components/timeline/event-row";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { eventService, type CrUsage } from "@/lib/services/event-service";
+import { eventKind } from "@/lib/domain-styles";
 import { summarizeEvent } from "@/lib/event-summary";
 import { requireUserId } from "@/lib/auth-server";
 import { isEditableEventType } from "@/lib/edit-rules";
@@ -50,6 +51,6 @@ export async function EventCard({
     { claimStatus, crUsage },
   );
   return (
-    <EventRow id={id} domain={domain} summary={summary} editable={isEditableEventType(eventType)} />
+    <EventRow id={id} kind={eventKind({ domain, eventType, payload })} summary={summary} editable={isEditableEventType(eventType)} />
   );
 }

@@ -25,8 +25,8 @@ export type EventSummary = {
   note?: string;
   /** Fades the row (a CR credit that has been spent). */
   muted?: boolean;
-  /** Date tile on the left: day number and weekday, in India time. */
-  tile: { day: string; weekday: string };
+  /** Date tile on the left: day number, numeric month and full accessible date, in India time. */
+  tile: { day: string; month: string; fullDate: string };
 };
 
 export type SummaryEvent = {
@@ -74,8 +74,9 @@ const dayFormat = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   timeZone: APP_TIME_ZONE,
 });
-const weekdayFormat = new Intl.DateTimeFormat("en-IN", {
-  weekday: "short",
+const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "2-digit", timeZone: APP_TIME_ZONE });
+const fullDateFormat = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "full",
   timeZone: APP_TIME_ZONE,
 });
 const keyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE });
@@ -121,7 +122,8 @@ export function formatRange(start: Date | string, end: Date | string): string {
 function tileFor(date: Date): EventSummary["tile"] {
   return {
     day: dayFormat.format(date),
-    weekday: weekdayFormat.format(date),
+    month: monthFormat.format(date),
+    fullDate: fullDateFormat.format(date),
   };
 }
 

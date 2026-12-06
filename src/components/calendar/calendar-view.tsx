@@ -14,15 +14,15 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { DOMAIN_LABELS } from "@/lib/design-tokens";
+import { DOMAIN_LABELS, type EventKind } from "@/lib/design-tokens";
 import { domainCardClass, domainDotClass, domainLabelClass } from "@/lib/domain-styles";
-import type { EventDomain } from "@/generated/prisma/client";
+import { EVENT_ICONS } from "@/components/event-icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 type DayEvent = {
   id: string;
-  domain: EventDomain;
+  kind: EventKind;
   title: string;
 };
 
@@ -83,11 +83,12 @@ export function CalendarView({
         {days.map((day) => {
           const key = format(day, "yyyy-MM-dd");
           const dayEvents = eventsByDate[key] ?? [];
-          const domains = [...new Set(dayEvents.map((e) => e.domain))];
+          const kinds = [...new Set(dayEvents.map((e) => e.kind))];
           return (
             <button
               key={key}
               type="button"
+              aria-label={[format(day, "d MMMM yyyy"), ...kinds.map((kind) => DOMAIN_LABELS[kind])].join(", ")}
               onClick={() => setSelected(day)}
               className={`flex min-h-[48px] flex-col items-center rounded-xl border p-1 text-sm transition-colors ${
                 selected && isSameDay(day, selected)
@@ -96,8 +97,8 @@ export function CalendarView({
               } ${!isSameMonth(day, month) ? "opacity-40" : ""}`}
             >
               <span>{format(day, "d")}</span>
-              <div className="flex gap-0.5">
-                {domains.slice(0, 4).map((d) => (
+              <div className="flex max-w-full flex-wrap justify-center gap-0.5">
+                {kinds.map((d) => (
                   <span
                     key={d}
                     className={cn("h-1.5 w-1.5 rounded-full", domainDotClass(d))}
@@ -117,22 +118,26 @@ export function CalendarView({
               <p className="text-sm text-muted-foreground">No events</p>
             ) : (
               <ul className="space-y-2">
-                {selectedEvents.map((e) => (
-                  <li key={e.id}>
-                    <Link
-                      href={`/timeline/${e.id}`}
-                      className={cn(
-                        "block rounded-lg px-3 py-2 text-sm transition-opacity hover:opacity-90",
-                        domainCardClass(e.domain),
-                      )}
-                    >
-                      <span className={cn("text-xs font-medium", domainLabelClass(e.domain))}>
-                        {DOMAIN_LABELS[e.domain]}
-                      </span>
-                      <p className="font-medium">{e.title}</p>
-                    </Link>
-                  </li>
-                ))}
+                {selectedEvents.map((e) => {
+                  const Icon = EVENT_ICONS[e.kind];
+                  return (
+                    <li key={e.id}>
+                      <Link
+                        href={`/timeline/${e.id}`}
+                        className={cn(
+                          "block rounded-lg px-3 py-2 text-sm transition-opacity hover:opacity-90",
+                          domainCardClass(e.kind),
+                        )}
+                      >
+                        <span className={cn("inline-flex items-center gap-1 text-xs font-medium", domainLabelClass(e.kind))}>
+                          <Icon className="size-3.5" aria-hidden />
+                          {DOMAIN_LABELS[e.kind]}
+                        </span>
+                        <p className="font-medium">{e.title}</p>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </CardContent>

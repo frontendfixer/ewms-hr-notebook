@@ -1,8 +1,11 @@
 import { requireUserId } from "@/lib/auth-server";
 import { eventService } from "@/lib/services/event-service";
 import { CalendarView } from "@/components/calendar/calendar-view";
-import { format } from "date-fns";
-import type { EventDomain } from "@/generated/prisma/client";
+import { APP_TIME_ZONE } from "@/lib/utils";
+import type { EventKind } from "@/lib/design-tokens";
+import { eventKind } from "@/lib/domain-styles";
+
+const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE });
 
 export default async function CalendarPage() {
   const userId = await requireUserId();
@@ -10,14 +13,14 @@ export default async function CalendarPage() {
 
   const eventsByDate: Record<
     string,
-    { id: string; domain: EventDomain; title: string }[]
+    { id: string; kind: EventKind; title: string }[]
   > = {};
 
   for (const e of events) {
-    const key = format(e.occurredAt, "yyyy-MM-dd");
+    const key = dateKey.format(e.occurredAt);
     (eventsByDate[key] ??= []).push({
       id: e.id,
-      domain: e.domain,
+      kind: eventKind(e),
       title: e.title,
     });
   }

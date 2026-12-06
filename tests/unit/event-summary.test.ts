@@ -30,6 +30,7 @@ import {
   stepDetails,
   waitingNote,
 } from "@/lib/claim-summary";
+import { eventKind } from "@/lib/domain-styles";
 import { daysSince } from "@/lib/utils";
 import { timelineDomain } from "@/lib/event-filters";
 import {
@@ -42,6 +43,18 @@ import {
 
 const base = { remarks: null };
 const NOW = new Date("2026-11-08T06:00:00.000Z");
+
+describe("eventKind", () => {
+  const leave = { domain: "LEAVE", eventType: "LEAVE_RECORDED" } as const;
+  it("distinguishes spending CR from ordinary Special CL and legacy leave", () => {
+    const payload = { leaveType: "SPECIAL_CL", usesCr: true };
+    expect(eventKind({ ...leave, payload })).toBe("CR_LEAVE");
+    for (const value of [null, {}, { ...payload, usesCr: false }, { usesCr: "true" }]) {
+      expect(eventKind({ ...leave, payload: value })).toBe("LEAVE");
+    }
+    expect(eventKind({ domain: "CR", eventType: "CR_CREDIT_ISSUED", payload })).toBe("CR");
+  });
+});
 
 describe("summarizeEvent night duty", () => {
   const event: SummaryEvent = {
@@ -66,7 +79,7 @@ describe("summarizeEvent night duty", () => {
     expect(s.value).toBe("₹1,234");
     expect(s.pill).toEqual({ label: "Billed", tone: "warning" });
     expect(s.note).toBe("Extra shift");
-    expect(s.tile).toEqual({ day: "8", weekday: "Sun" });
+    expect(s.tile).toEqual({ day: "8", month: "11", fullDate: "Sunday, 8 November 2026" });
   });
 
   it("omits the pill when no status is known", () => {
@@ -262,16 +275,16 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
   });
 
   it("uses India time for the tile of an entry stored at IST midnight", () => {
-    // 18:30Z on the 7th is 00:00 IST on the 8th.
+    // 18:30Z on New Year’s Eve is midnight on 1 January in India.
     const s = summarizeEvent({
       ...base,
       domain: "NIGHT_DUTY",
       eventType: "NIGHT_DUTY_RECORDED",
       title: "Night Duty",
-      occurredAt: new Date("2026-11-07T18:30:00.000Z"),
+      occurredAt: new Date("2026-12-31T18:30:00.000Z"),
       payload: {},
     });
-    expect(s.tile).toEqual({ day: "8", weekday: "Sun" });
+    expect(s.tile).toEqual({ day: "1", month: "01", fullDate: "Friday, 1 January 2027" });
   });
 
   it("shortens the unbilled pill", () => {
