@@ -22,14 +22,11 @@ export function EventActions({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Actions for ${label}`}
-          className="flex w-11 shrink-0 items-center justify-center self-stretch text-muted-foreground transition-colors hover:text-foreground active:bg-accent/60"
-        >
-          <MoreVertical className="h-4 w-4" aria-hidden />
-        </button>
+      <PopoverTrigger
+        aria-label={`Actions for ${label}`}
+        className="flex w-11 shrink-0 items-center justify-center self-stretch text-muted-foreground transition-colors hover:text-foreground active:bg-accent/60"
+      >
+        <MoreVertical className="h-4 w-4" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="Entry actions" className="w-40 overflow-hidden">
         {editable && (
