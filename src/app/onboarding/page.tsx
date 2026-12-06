@@ -11,12 +11,14 @@ export default async function OnboardingPage() {
   if (profile.onboardingDone) redirect("/home");
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-4">
-      <Logo size="lg" tagline href={null} />
-      <OnboardingWizard
-        userName={session.user.name}
-        userImage={session.user.image}
-      />
-    </div>
+    <main className="flex min-h-dvh flex-col items-center bg-gradient-to-b from-primary/5 to-background px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="flex w-full flex-1 flex-col items-center justify-center gap-5">
+        <Logo className="w-full max-w-md" size="md" tagline href={null} />
+        <OnboardingWizard
+          userName={session.user.name}
+          userImage={session.user.image}
+        />
+      </div>
+    </main>
   );
 }

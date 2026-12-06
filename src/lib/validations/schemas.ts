@@ -138,10 +138,26 @@ export const restWeekdaySchema = z.preprocess(
   z.coerce.number().int().min(0).max(6),
 );
 
-export const onboardingBalancesSchema = z.object({
-  clBalance: z.coerce.number().min(0).default(8),
-  lapBalance: z.coerce.number().min(0).max(315).default(0),
-  lhapBalance: z.coerce.number().min(0).default(0),
+const requiredValue = z.string().trim().min(1, "Fill in all required fields");
+const openingBalance = requiredValue.pipe(z.coerce.number<string>().min(0, "Balances must be zero or more")
+  .multipleOf(0.5, "Enter balances in whole or half days"));
+
+const nonblank = (value: unknown) =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+export const onboardingSchema = z.object({
+  name: requiredValue,
+  payLevel: z.preprocess(nonblank, paySettingsSchema.shape.payLevel),
+  basicPay: z.preprocess(nonblank, paySettingsSchema.shape.basicPay).refine(n => n > 0, "Enter a basic pay above zero"),
+  restWeekday: z.preprocess(nonblank, restWeekdaySchema),
+  clBalance: openingBalance,
+  lapBalance: openingBalance.refine(n => n <= 315, "LAP cannot exceed 315 days"),
+  lhapBalance: openingBalance,
+  crExpiryDays: paySettingsSchema.shape.crExpiryDays,
+  clEntitlement: paySettingsSchema.shape.clEntitlement.refine(
+    n => n === undefined || n === 8 || n === 10, "Choose 8 or 10 casual leave days per year",
+  ),
+  autoLeaveCredits: z.enum(["true", "false", ""]).optional(),
 });
 
 export const leaveBalanceAdjustSchema = z.object({
