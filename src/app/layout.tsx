@@ -2,6 +2,13 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import {
+  APP_NAME,
+  APP_TITLE,
+  SHARE_DESCRIPTION,
+  SHARE_TITLE,
+  SITE_URL,
+} from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,17 +20,27 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const APP_NAME = "EWMS";
-const APP_TITLE = "EWMS — Personal HR Notebook";
-const APP_DESCRIPTION = "Indian Railways personal HR record keeping";
-
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   applicationName: APP_NAME,
   title: {
     default: APP_TITLE,
     template: `%s — ${APP_NAME}`,
   },
-  description: APP_DESCRIPTION,
+  description: SHARE_DESCRIPTION,
+  // The share image comes from src/app/opengraph-image.tsx.
+  openGraph: {
+    type: "website",
+    siteName: APP_NAME,
+    locale: "en_IN",
+    title: SHARE_TITLE,
+    description: SHARE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SHARE_TITLE,
+    description: SHARE_DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
