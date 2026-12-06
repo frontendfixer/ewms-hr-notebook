@@ -22,3 +22,40 @@ jobs:
           DATABASE_URL: mysql://user:pass@localhost:3306/test
           BETTER_AUTH_SECRET: ci-secret-key-at-least-32-characters-long
           BETTER_AUTH_URL: http://localhost:3000
+
+  # Every change that lands on main (and passes the checks above) gets its own version:
+  # the patch number goes up by one, or the minor/major when the merge commit message
+  # contains #minor / #major (a PR title ends up in the message). The bump is committed
+  # straight to main and tagged, so the deployed build and `package.json` always agree.
+  # Pushes made with GITHUB_TOKEN don't start new workflow runs, so this can't loop.
+  release:
+    needs: build
+    if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release):')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One bump at a time, so quick successive merges don't race for the same version.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The latest main, which may be ahead of the commit that triggered this run.
+          ref: main
+      - name: Bump the version and tag it
+        env:
+          # Passed as an environment variable, never spliced into the script.
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          level=patch
+          if grep -qi '#minor' <<<"$MESSAGE"; then level=minor; fi
+          if grep -qi '#major' <<<"$MESSAGE"; then level=major; fi
+
+          version=$(npm version "$level" --no-git-tag-version)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "chore(release): $version"
+          git tag "$version"
+          git push origin main "$version"

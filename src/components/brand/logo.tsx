@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { APP_VERSION_LABEL } from "@/lib/app-version";
 
 /**
  * The EWMS mark: the "train_2_fill" icon (MingCute). Keep in sync with GLYPH in
@@ -53,6 +54,7 @@ export function BrandDisclaimer({ className }: { className?: string }) {
       EWMS is an independent app for keeping your own work records. It is not
       an official Indian Railways app, and it is not affiliated with or
       endorsed by Indian Railways.
+      <span className="mt-1 block tabular-nums">{APP_VERSION_LABEL}</span>
     </footer>
   );
 }
