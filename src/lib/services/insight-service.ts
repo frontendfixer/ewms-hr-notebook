@@ -5,6 +5,15 @@ import { format } from "date-fns";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 
+/**
+ * Whether a CR entry was earned on a rest day: a weekly rest day, not a
+ * holiday or an ordinary working day. Entries from before dayKind was stored
+ * were all Sundays or holidays, so they fall back to the date.
+ */
+export function isRestDayWorked(kind: string | undefined, occurredAt: Date): boolean {
+  return kind ? kind === "SUNDAY" || kind === "REST_DAY" : isSunday(occurredAt);
+}
+
 export type MonthStats = {
   cr: number;
   leave: number;
@@ -69,8 +78,7 @@ export const insightService = {
 
       if (e.eventType === WorkEventType.HOLIDAY_WORK_RECORDED) {
         const kind = (e.payload as { dayKind?: string } | null)?.dayKind;
-        // Entries from before dayKind was stored were all Sundays or holidays.
-        if (kind ? kind !== "HOLIDAY" : isSunday(e.occurredAt)) restDaysWorked++;
+        if (isRestDayWorked(kind, e.occurredAt)) restDaysWorked++;
       }
 
       if (e.eventType === WorkEventType.CR_CREDIT_ISSUED) {

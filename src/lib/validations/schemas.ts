@@ -17,11 +17,11 @@ const optionalNumber = z.preprocess(
   z.coerce.number().optional(),
 );
 
-export const CR_DAY_KINDS = ["SUNDAY", "HOLIDAY", "REST_DAY"] as const;
+export const CR_DAY_KINDS = ["SUNDAY", "HOLIDAY", "REST_DAY", "WORKING_DAY"] as const;
 
 export const holidayWorkSchema = z.object({
   workDate: z.coerce.date(),
-  /** Required when the date is neither the weekly rest day nor a saved holiday. */
+  /** Optional: marks a date that is neither the weekly rest day nor a saved holiday as a rostered rest day. */
   restDayConfirmed: z.boolean().default(false),
   amount: z.coerce
     .number()

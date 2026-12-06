@@ -10,7 +10,7 @@ import {
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
 import { addDays, eachDayInclusive, formatDate, startOfDay } from "@/lib/utils";
-import { isRestWeekday, WEEKDAY_NAMES } from "@/lib/rest-day";
+import { isRestWeekday } from "@/lib/rest-day";
 import {
   calculateNda,
   calculateTaAmount,
@@ -86,14 +86,15 @@ async function holidayKeysBetween(
 }
 
 /**
- * Why a date earns CR: the user's weekly rest day (Sunday unless changed in
- * Settings), a saved holiday, or a one-off rostered rest day they declare.
+ * What kind of day a CR was earned on: the user's weekly rest day (Sunday
+ * unless changed in Settings), a saved holiday, a one-off rostered rest day
+ * they declare, or otherwise an ordinary working day. Any past day can earn CR.
  */
 async function crDayKind(
   userId: string,
   workDate: Date,
   restDayConfirmed: boolean,
-): Promise<{ kind: "SUNDAY" | "HOLIDAY" | "REST_DAY"; label: string }> {
+): Promise<{ kind: "SUNDAY" | "HOLIDAY" | "REST_DAY" | "WORKING_DAY"; label: string }> {
   const d = startOfDay(workDate);
   const restWeekday = await getRestWeekday(userId);
   if (isRestWeekday(d, restWeekday)) {
@@ -105,9 +106,7 @@ async function crDayKind(
   const holiday = holidays.get(leaveDayKey(d));
   if (holiday) return { kind: "HOLIDAY", label: holiday };
   if (restDayConfirmed) return { kind: "REST_DAY", label: "Rest day" };
-  throw new Error(
-    `${formatDate(d)} is not your weekly rest day (${WEEKDAY_NAMES[restWeekday]}) or a saved holiday. Tick "I was rostered off on this day" if your roster gave you that day off, or add the holiday in Settings.`,
-  );
+  return { kind: "WORKING_DAY", label: "Working day" };
 }
 
 type Tx = Prisma.TransactionClient;

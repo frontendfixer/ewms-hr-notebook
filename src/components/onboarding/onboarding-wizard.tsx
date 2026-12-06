@@ -14,15 +14,6 @@ import { DEFAULT_CR_EXPIRY_DAYS } from "@/lib/design-tokens";
 
 const steps = ["Your profile", "Pay & rest day", "Leave balances"];
 
-/** Red asterisk for required fields; the input's `required` attribute is what screen readers announce. */
-function RequiredMark() {
-  return (
-    <span aria-hidden className="text-destructive">
-      {" "}*
-    </span>
-  );
-}
-
 function Field({
   label,
   name,
@@ -31,9 +22,8 @@ function Field({
 }: ComponentProps<typeof Input> & { label: string; name: string }) {
   return (
     <div className="min-w-0 space-y-1">
-      <Label htmlFor={name}>
+      <Label htmlFor={name} required={required}>
         {label}
-        {required && <RequiredMark />}
       </Label>
       <Input id={name} name={name} required={required} {...props} />
     </div>
@@ -141,8 +131,8 @@ export function OnboardingWizard({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="restWeekday">
-              Weekly rest day <RequiredMark />
+            <Label htmlFor="restWeekday" required>
+              Weekly rest day
             </Label>
             <Select
               id="restWeekday"
