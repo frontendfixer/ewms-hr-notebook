@@ -31,7 +31,8 @@ const privateRoutes: RuntimeCaching[] = [
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
-  skipWaiting: true,
+  // A new worker waits until the user taps Reload in the update prompt (it sends SKIP_WAITING).
+  skipWaiting: false,
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [...privateRoutes, ...defaultCache],

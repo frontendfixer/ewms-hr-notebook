@@ -79,7 +79,7 @@ describe("summarizeEvent night duty", () => {
     expect(s.value).toBe("₹1,234");
     expect(s.pill).toEqual({ label: "Billed", tone: "warning" });
     expect(s.note).toBe("Extra shift");
-    expect(s.tile).toEqual({ day: "8", month: "11", fullDate: "Sunday, 8 November 2026" });
+    expect(s.tile).toEqual({ day: "8", month: "Nov", fullDate: "Sunday, 8 November 2026" });
   });
 
   it("omits the pill when no status is known", () => {
@@ -284,7 +284,7 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
       occurredAt: new Date("2026-12-31T18:30:00.000Z"),
       payload: {},
     });
-    expect(s.tile).toEqual({ day: "1", month: "01", fullDate: "Friday, 1 January 2027" });
+    expect(s.tile).toEqual({ day: "1", month: "Jan", fullDate: "Friday, 1 January 2027" });
   });
 
   it("shortens the unbilled pill", () => {
