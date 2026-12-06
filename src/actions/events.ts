@@ -230,7 +230,6 @@ export async function voidEvent(eventId: string, reason?: string) {
 async function saveProfile(userId: string, formData: FormData) {
   const parsed = profileSchema.parse({
     name: formData.get("name"),
-    personnelNo: formData.get("personnelNo")?.toString() ?? "",
     designation: formData.get("designation")?.toString() ?? "",
     department: formData.get("department")?.toString() ?? "",
     joinDate: nullableString(formData.get("joinDate")),
@@ -244,7 +243,6 @@ async function saveProfile(userId: string, formData: FormData) {
   });
 
   const profileData = {
-    personnelNo: parsed.personnelNo || null,
     designation: parsed.designation || null,
     department: parsed.department || null,
     joinDate: parsed.joinDate ?? null,

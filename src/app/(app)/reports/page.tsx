@@ -81,7 +81,6 @@ export default async function ReportsPage({
         <h1 className="text-xl font-bold">Statement — {label}</h1>
         <p className="text-sm">
           {user?.name}
-          {user?.profile?.personnelNo && ` · Emp. No. ${user.profile.personnelNo}`}
           {user?.profile?.designation && ` · ${user.profile.designation}`}
           {user?.profile?.department && `, ${user.profile.department}`}
         </p>

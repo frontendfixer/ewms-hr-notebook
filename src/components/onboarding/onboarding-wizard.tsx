@@ -13,7 +13,6 @@ import { toastResult } from "@/lib/action-toast";
 type Draft = {
   designation: string;
   department: string;
-  personnelNo: string;
   payLevel: string;
   basicPay: string;
 };
@@ -21,7 +20,6 @@ type Draft = {
 const emptyDraft: Draft = {
   designation: "",
   department: "",
-  personnelNo: "",
   payLevel: "",
   basicPay: "",
 };
@@ -116,14 +114,6 @@ export function OnboardingWizard({
                 name="department"
                 placeholder="e.g. Electrical"
                 defaultValue={draft.department}
-              />
-            </div>
-            <div>
-              <Label htmlFor="ob-personnel">Employee No. (HRMS)</Label>
-              <Input
-                id="ob-personnel"
-                name="personnelNo"
-                defaultValue={draft.personnelNo}
               />
             </div>
             <div className="flex gap-2">

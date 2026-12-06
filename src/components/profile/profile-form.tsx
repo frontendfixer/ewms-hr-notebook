@@ -10,7 +10,6 @@ import { WEEKDAY_NAMES } from "@/lib/rest-day";
 
 type ProfileFormProps = {
   name: string;
-  personnelNo: string;
   designation: string;
   department: string;
   /** Weekly rest day as `Date.getDay()`. */
@@ -19,7 +18,6 @@ type ProfileFormProps = {
 
 export function ProfileForm({
   name,
-  personnelNo,
   designation,
   department,
   restWeekday,
@@ -41,14 +39,6 @@ export function ProfileForm({
       <div>
         <Label htmlFor="profile-name">Name</Label>
         <Input id="profile-name" name="name" defaultValue={name} required />
-      </div>
-      <div>
-        <Label htmlFor="profile-employment-no">Employment No.</Label>
-        <Input
-          id="profile-employment-no"
-          name="personnelNo"
-          defaultValue={personnelNo}
-        />
       </div>
       <div>
         <Label htmlFor="profile-designation">Designation</Label>

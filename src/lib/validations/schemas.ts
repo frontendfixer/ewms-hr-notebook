@@ -125,7 +125,6 @@ export const statusTransitionSchema = z.object({
 
 export const profileSchema = z.object({
   name: z.string().min(1),
-  personnelNo: z.string().optional(),
   designation: z.string().optional(),
   department: z.string().optional(),
   joinDate: z.coerce.date().optional(),
