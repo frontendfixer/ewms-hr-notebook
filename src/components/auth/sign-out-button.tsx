@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { clearPrivateCaches } from "@/lib/clear-private-caches";
 import { forgetSignedInUser } from "@/lib/session-hint";
 
 type SignOutButtonProps = {
@@ -37,9 +38,10 @@ export function SignOutButton({
       if (scope === "all") await authClient.revokeSessions();
       await authClient.signOut({
         fetchOptions: {
-          onSuccess: () => {
+          onSuccess: async () => {
             // Signing out on purpose: don't sign straight back in on the login page.
             forgetSignedInUser();
+            await clearPrivateCaches();
             router.push("/login?signedout=1");
           },
         },

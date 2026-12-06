@@ -12,10 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Generated PWA assets (next-pwa / workbox)
-    "public/sw.js",
-    "public/workbox-*.js",
-    "public/swe-worker-*.js",
+    // Generated PWA assets (Serwist)
+    "public/sw*",
+    "public/swe-worker*",
   ]),
 ]);
 
