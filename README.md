@@ -111,7 +111,7 @@ Admins moderate accounts only. Besides account details they see usage counts: ho
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/api/health` | No | Health check (includes DB ping) |
+| `GET` | `/api/health` | No | Health check (includes DB ping); also returns the app `version` and build `commit` |
 | `GET` | `/api/feed` | Yes | Home feed JSON (`feed`, `balances`) |
 | `GET` | `/api/export/monthly?kind=nda\|ta\|cr\|leave&month=YYYY-MM` | Yes | CSV statement for a month |
 | `*` | `/api/auth/[...all]` | — | Better Auth (sessions, OAuth) |
@@ -138,6 +138,10 @@ The schema is applied with `prisma db push`, not migrations (`prisma/migrations`
 
 Actions return `{ ok: true } | { ok: false, error }` instead of throwing: Next.js
 hides thrown messages in production builds.
+
+### Versioning
+
+`package.json` holds the app version. When a change lands on `main` and passes lint, tests and the build, the `release` job in `.github/workflows/ci.yml` bumps it, commits `chore(release): vX.Y.Z` straight to `main` and tags it. The bump is a patch by default; put `#minor` or `#major` in the merge commit message (a PR title is enough) for a bigger one. The version is inlined at build time by `next.config.ts` and shown on **More**, the sign-in/setup footer and `GET /api/health`. This needs `main` to accept pushes from GitHub Actions (no branch protection that blocks it). Railway deploys the merge and then the bump commit, so the final deploy carries the new number.
 
 ## Allowance and leave rules
 

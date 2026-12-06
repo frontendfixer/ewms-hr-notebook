@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BarChart3, ChevronRight, Palmtree, Settings, ShieldCheck } from "lucide-react";
 import { getSession, requireUserId } from "@/lib/auth-server";
+import { APP_COMMIT, APP_VERSION_LABEL } from "@/lib/app-version";
 import { isAdminRole } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { feedService } from "@/lib/services/feed-service";
@@ -104,6 +105,12 @@ export default async function MorePage() {
       <p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-muted-foreground">
         <LogoGlyph className="h-4 w-4 text-primary" />
         EWMS · Personal HR Notebook
+      </p>
+      <p
+        className="text-center text-xs tabular-nums text-muted-foreground"
+        title={APP_COMMIT ? `Build ${APP_COMMIT}` : undefined}
+      >
+        Version {APP_VERSION_LABEL}
       </p>
     </div>
   );
