@@ -1,34 +1,23 @@
+import { randomUUID } from "node:crypto";
 import type { NextConfig } from "next";
-import withPWAInit from "@ducanh2912/next-pwa";
+import withSerwistInit from "@serwist/next";
 
-const withPWA = withPWAInit({
-  dest: "public",
+const withSerwist = withSerwistInit({
+  swSrc: "src/app/sw.ts",
+  swDest: "public/sw.js",
+  // A new revision per build, so the stored offline page always matches the build's chunks.
+  additionalPrecacheEntries: [{ url: "/offline", revision: randomUUID() }],
+  // Not caching on in-app navigation: it would store signed-in pages that are never served back.
+  // Not reloading when the connection returns either: it would wipe half-filled forms; the
+  // /offline page reloads itself instead.
+  cacheOnNavigation: false,
+  reloadOnOnline: false,
+  // The service worker is only built (and registered) for production builds.
   disable: process.env.NODE_ENV === "development",
-  register: true,
-  cacheOnFrontEndNav: true,
-  reloadOnOnline: true,
-  // Custom rules run before the defaults.
-  extendDefaultRuntimeCaching: true,
-  workboxOptions: {
-    // The admin pages list other people's names and emails: always ask the
-    // network, so a demoted admin or the next person on a shared device can't
-    // open a stored copy offline.
-    runtimeCaching: [
-      {
-        urlPattern: ({ sameOrigin, url }: { sameOrigin: boolean; url: URL }) =>
-          sameOrigin && (url.pathname === "/admin" || url.pathname.startsWith("/admin/")),
-        handler: "NetworkOnly",
-        options: { cacheName: "admin-network-only" },
-      },
-    ],
-    skipWaiting: true,
-    clientsClaim: true,
-    disableDevLogs: true,
-  },
 });
 
 const nextConfig: NextConfig = {
   turbopack: {},
 };
 
-export default withPWA(nextConfig);
+export default withSerwist(nextConfig);

@@ -6,7 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "EWMS",
     description: "Indian Railways personal HR record keeping",
     id: "/",
-    start_url: "/",
+    // /home, not /: the root always redirects, and redirects are never stored for offline use.
+    start_url: "/home",
     display: "standalone",
     orientation: "portrait",
     background_color: "#fafafa",

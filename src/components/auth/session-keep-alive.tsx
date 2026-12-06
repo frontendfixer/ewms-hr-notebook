@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { clearPrivateCaches } from "@/lib/clear-private-caches";
 import { KEEP_ALIVE_EVERY_MS } from "@/lib/session-policy";
 import {
   forgetSignedInUser,
@@ -39,6 +40,7 @@ export function SessionKeepAlive({ email }: { email: string }) {
         // and don't leave this person's email behind for the next one on the device.
         if (res.status === 401 || body?.signedIn === false) {
           forgetSignedInUser();
+          await clearPrivateCaches();
           router.replace("/login");
           return;
         }

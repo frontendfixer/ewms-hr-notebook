@@ -21,7 +21,7 @@ bash scripts/generate-brand-assets.sh   # needs rsvg-convert and ImageMagick
 - **Data:** Prisma 7 + MySQL (MariaDB adapter)
 - **Auth:** Better Auth (Google OAuth)
 - **Forms & state:** React Hook Form, Zod, TanStack Query
-- **PWA:** `@ducanh2912/next-pwa` (enabled in production builds)
+- **PWA:** Serwist (`@serwist/next`, enabled in production builds)
 
 ## Quick start
 
@@ -194,7 +194,7 @@ docs/                     # PRD, UX spec, event taxonomy, design tokens
 
 ## PWA
 
-Standalone installable app with portrait orientation. Service worker is disabled in development; icons and manifest are generated at build time. See `src/app/manifest.ts`.
+Standalone installable app with portrait orientation. The service worker (`src/app/sw.ts`, built to `public/sw.js` by Serwist) is disabled in development and generated at build time. It precaches the build assets and an `/offline` fallback page; `/admin` and `/api` always go to the network. The manifest is `src/app/manifest.ts`.
 
 ## Documentation
 
