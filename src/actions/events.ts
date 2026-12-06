@@ -258,6 +258,11 @@ async function saveProfile(userId: string, formData: FormData) {
   const pay: Record<string, string> = {};
   if (parsed.payLevel != null) pay[SETTING_KEYS.PAY_LEVEL] = String(parsed.payLevel);
   if (parsed.basicPay != null) pay[SETTING_KEYS.BASIC_PAY] = String(parsed.basicPay);
+  // Onboarding and the Profile page both send the weekly rest day.
+  const restWeekday = formData.get("restWeekday");
+  if (restWeekday != null && restWeekday !== "") {
+    pay[SETTING_KEYS.REST_WEEKDAY] = String(restWeekdaySchema.parse(restWeekday));
+  }
   if (Object.keys(pay).length > 0) await upsertUserSettings(userId, pay);
 }
 

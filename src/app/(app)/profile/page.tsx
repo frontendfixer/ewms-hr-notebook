@@ -3,13 +3,17 @@ import { prisma } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { getRestWeekday } from "@/lib/user-settings";
 
 export default async function ProfilePage() {
   const userId = await requireUserId();
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true },
-  });
+  const [user, restWeekday] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    }),
+    getRestWeekday(userId),
+  ]);
 
   if (!user) return null;
 
@@ -37,6 +41,7 @@ export default async function ProfilePage() {
             personnelNo={user.profile?.personnelNo ?? ""}
             designation={user.profile?.designation ?? ""}
             department={user.profile?.department ?? ""}
+            restWeekday={restWeekday}
           />
         </CardContent>
       </Card>
