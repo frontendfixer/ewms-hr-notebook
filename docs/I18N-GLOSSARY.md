@@ -18,6 +18,7 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | WRIIL | डब्ल्यूआरआईआईएल | Work-related illness and injury leave |
 | TA | टीए | Travel allowance |
 | DA | डीए | Dearness allowance |
+| NDA | एनडीए | Night duty allowance |
 | HRMS | एचआरएमएस | |
 | HR | एचआर | |
 
@@ -31,7 +32,13 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | Pay Level | पे लेवल |
 | Claim / Claims | क्लेम |
 | Monthly bill | मासिक बिल |
+| Bill | बिल |
 | Settlement | सेटलमेंट |
+| Applied (in HRMS) | अप्लाई |
+| Passed (sanctioned / passed) | पास |
+| Paid | भुगतान |
+| Voided | रद्द |
+| Travel | ट्रैवल |
 | Leave / Leaves | लीव |
 | Casual Leave | कैजुअल लीव |
 | Commuted Leave | कम्यूटेड लीव |
@@ -92,3 +99,13 @@ Names come from `Intl` with the `hi-IN-u-nu-latn` locale (Devanagari names, Lati
 
 - `nav.more` is "अधिक" ("और" alone reads as "and"); "अन्य" and "ज्यादा" are alternatives.
 - Confirm the plural rule above, the UI-verb rule, and मासिक बिल.
+
+### Phase 3 (lib-level strings)
+
+Please check these Hindi choices:
+- Long leave type names: लीव ऑन एवरेज पे, एक्स्ट्राऑर्डिनरी लीव, वर्क रिलेटेड इलनेस और इंजरी लीव (transliterated, not translated).
+- HRMS wording: अप्लाई नहीं / अप्लाई किया / पास, and the buttons "‘अप्लाई किया’ दर्ज करें" and "‘पास’ दर्ज करें".
+- Claim words: बिल जमा, भुगतान हुआ, रद्द (Voided), कम भुगतान, बिल नहीं बना, "बिना भुगतान वाले क्लेम" (alternative: बकाया क्लेम).
+- CR: "सीआर मिला", "कार्य दिवस" vs "रेस्ट डे", "{left} बाकी", "समाप्ति: {date}", "{date} को लीव अप्लाई की", "लीव अप्लाई नहीं की".
+- Half days "फर्स्ट हाफ" / "सेकंड हाफ"; durations "7 घं. 30 मि."; "एंट्री"; "स्थिति →"; "{time} बजे रवाना".
+- रद्द is used for both Cancel and Voided; check it reads clearly in both places.

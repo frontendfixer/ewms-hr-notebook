@@ -58,19 +58,32 @@ From the code inventory:
 ```
 src/i18n/
   config.ts          LOCALES = ["en","hi"], DEFAULT_LOCALE, LOCALE_COOKIE, isLocale(), intlLocale(locale)
-  translate.ts       createTranslator(locale, messages) -> t(key, params?); types Message, Messages,
-                     MessageKey = keyof typeof en                              (pure, no React, no Next)
+  translate.ts       createTranslator(locale, messages) -> t(key, params?), createI18n -> { locale, t };
+                     types Message, Messages, MessageKey, ParamsOf<K>, PlainKey (keys without params)
+                                                                               (pure, no React, no Next)
+  english.ts         english / tEnglish: an English translator for text that is stored or exported
+                     (event titles, service error strings, CSV). Never shown through the user's locale
   glossary.ts        GLOSSARY terms + ALLOWED_LATIN, checked by tests against the catalogs
   messages/
     en.ts            source of truth for the keys (`satisfies Record<string, Message>`)
     hi.ts            annotated `: Messages`, so a missing or extra key is a compile error
-  server.ts          getLocale() (cookie -> Accept-Language -> "en"), getT(); uses next/headers,
+  server.ts          getLocale() (cookie -> Accept-Language -> "en"), getI18n() ({ locale, t }), getT(); uses next/headers,
                      so it cannot be imported from client code
-  client.tsx         <I18nProvider locale messages>, useT(), useLocale()          ["use client"]
+  client.tsx         <I18nProvider locale messages>, useI18n(), useT(), useLocale()  ["use client"]
 ```
 
 - **Keys** are flat and namespaced (`nav.home`, `claims.status.paid`, `leave.type.CL`), typed as
   `keyof Messages`, so `t("nav.hom")` fails `tsc`.
+- **Typed params**: `en` is `as const`, so `t("cr.pill.left")` without `{left}`, a misspelt placeholder, a
+  string `count`, or params on a message that has none are compile errors (also for a union of keys).
+- **Lib modules** (`src/lib`) stay pure: they take an `I18n` (or a bare `t` when they need no locale) and
+  return text. Callers pass `await getI18n()` or `useI18n()`. Dates and numbers take the locale too.
+- **Stored vs shown text (D6)**: an event's stored `title` is English and is never shown when the payload is
+  enough. `summarizeEvent`/`formatEventCardDisplay` build the text from `eventType` + payload. Rows written
+  before a payload field existed fall back to parsing the title (`leaveTypeFromTitle`, `legacyTravelRoute`,
+  CR amount/expiry, "Status → X"); an unknown system type shows the title. Stored `dayLabel` ("Sunday")
+  maps to a weekday key unless `dayKind` says it is a holiday name. Anything written to the database or
+  exported goes through `tEnglish`.
 - **Params and plurals**: `{name}` interpolation; a message may be `{ one, other }`, chosen with
   `Intl.PluralRules(locale)` from a `count` param. (In Hindi 0 and 1 are both "one".)
 - **Locale resolution order**: `locale` cookie → `Accept-Language` (ranked by q-value and header order,
@@ -158,8 +171,8 @@ phases with no visible change are `chore`/`refactor`; phases a user can see are 
 | **5. Messages from the server**      | Toasts, `ActionResult` errors, Zod schema messages (schemas become `makeSchemas(t)` or return message keys translated by the client).                                                                                                                                                  | `feat(i18n)`  |
 | **6. QA and hardening**              | Visual pass at 360px width in Hindi (truncation, line height), dark mode, print, offline page; real-DB end-to-end run (throwaway MySQL, signed session) switching language and walking each flow; update `README` and `docs/UX-SPEC.md`; final glossary audit; automate the offline-language check (production build, service worker active, switch language, stop the server, reload: no page may come back in the old language; verified by hand in Phase 2).                         | `docs`/`fix`  |
 
-Planned improvement for Phase 3: type placeholders per key (make `en` `as const` and derive the param
-names), so a missing `{count}` is a compile error instead of showing up on screen.
+Phase 3 delivered the planned typing improvement: placeholders are derived per key from `en`, so a
+missing `{count}` is a compile error instead of showing up on screen.
 
 Every phase ends with the council check (section 6) before its PR is opened.
 
@@ -237,7 +250,8 @@ before that person's time is spent.
   - [x] Phase 1 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged and fixed (see PR notes below)
 - [x] Phase 2: language switch + shell + login screen (on branch `feat/hindi-i18n`)
   - [x] Phase 2 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings fixed (see below)
-- [ ] Phase 3: lib-level strings (+ council check)
+- [x] Phase 3: lib-level strings (on branch `feat/hindi-i18n`)
+  - [x] Phase 3 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
 - [ ] Phase 4a–4f: screens (+ council check)
 - [ ] Phase 5: server messages (+ council check)
 - [ ] Phase 6: QA and hardening (+ council check)
@@ -277,3 +291,33 @@ Declined: none of the findings. One wording choice kept: `login.subtitle` stays 
 ("आपकी निजी भारतीय रेल एचआर नोटबुक") rather than a rewrite that changed its meaning.
 
 Left for the native-speaker review: the Hindi strings added in Phase 2 (see the glossary's review notes).
+
+### Phase 3 council outcome
+
+Fixed:
+- Typing: a union of keys (some with params, some without) skipped the param check; `ParamNames` is now
+  distributive and a mixed union needs params (`@ts-expect-error` test).
+- Odd stored data never throws: a non-string `action`, an unparseable payload date or CR expiry (shown as
+  "समाप्ति —"), a blank `to` (treated as missing).
+- Legacy titles: "Travelogue" no longer loses its first letters; a decimal CR title ("+0.5 CR earned") is
+  detected; `CR_CONSUMED` reads its amount from the title; `PAYMENT_RECEIVED` without `to` reads as Paid;
+  a system type with no headline shows the title instead of a domain card; `SPECIAL_CL` underscore titles.
+- A holiday keeps its own name even when it equals a weekday's name (`dayKind` is now stored on new CR
+  credits and respected on read).
+- Half-year ledger periods read "जनवरी–जून 2026" in Hindi instead of "2026-H1".
+- Whole messages instead of fragments: HRMS buttons, claim mark/marked, "{n} day(s) not counted"
+  (plural), "{count} days of {type}", CR card expiry and "leave applied" lines.
+- Performance: Intl formatters are cached per locale/options.
+- The app's own English "Edited by user" remark no longer leaks under an edited entry.
+- Calendar tile and HRMS list titles are built from the entry, not its stored title.
+
+Declined, with reason:
+- Making `english.ts` server-only with a runtime guard: it is pure and harmless on the client; the rule is
+  documented instead.
+- Translating stored event titles in the database (D6 says stored data stays English).
+- Translating user-entered text (holiday names, remarks, places).
+
+Flagged, left for Phase 4: English page chrome on the screens that now show Hindi rows: claims overview and
+detail text, forms, report blocks, the event detail heading and "Related" titles, "Billed monthly in …",
+calendar grid, month title and aria labels (date-fns, Phase 4c), the `/leaves` headings and CR-credit list,
+home ("Needs attention" lists stored titles such as "Paternity leave leave — …"), `LeaveRow.type` in report rows.
