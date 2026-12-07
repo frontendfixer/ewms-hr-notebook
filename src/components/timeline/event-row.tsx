@@ -121,7 +121,8 @@ export function EventRow({
       </Link>
       <EventActions
         id={id}
-        label={`${headline}, ${tile.fullDate}`}
+        headline={headline}
+        fullDate={tile.fullDate}
         editable={editable}
         hrmsStatus={hrmsStatus}
       />

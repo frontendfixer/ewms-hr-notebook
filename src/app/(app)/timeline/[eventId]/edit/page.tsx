@@ -16,8 +16,9 @@ import {
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
-import { claimStatusLabel } from "@/lib/design-tokens";
-import { tEnglish } from "@/i18n/english";
+import { claimStatusLabel, domainLabel } from "@/lib/design-tokens";
+import { formatEventCardDisplay, type EventPayload } from "@/lib/event-card-display";
+import { getI18n } from "@/i18n/server";
 import { startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddCrForm } from "@/components/flows/add-cr-form";
@@ -56,6 +57,7 @@ async function CrEdit({ userId, target }: { userId: string; target: EditableEven
 
 async function LeaveEdit({ userId, target }: { userId: string; target: EditableEvent }) {
   const { event } = target;
+  const { t } = await getI18n();
   const p = event.payload as {
     leaveType?: LeaveType;
     startDate?: string;
@@ -88,7 +90,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
   ]);
 
   return (
-    <Suspense fallback={<p className="p-4">Loading...</p>}>
+    <Suspense fallback={<p className="p-4">{t("common.loading")}</p>}>
       <LeaveWizard
         credits={credits.map((c) => ({
           ...c,
@@ -188,6 +190,8 @@ export default async function EditEventPage({
   params: Promise<{ eventId: string }>;
 }) {
   const userId = await requireUserId();
+  const i18n = await getI18n();
+  const { t } = i18n;
   const { eventId } = await params;
 
   const found = await prisma.workEvent.findFirst({
@@ -220,17 +224,27 @@ export default async function EditEventPage({
   // Edits go through even when money is billed or CR is spent; say what they touch.
   const notes: string[] = [];
   if (target.claimStatus && target.claimStatus !== "DRAFT") {
-    const label = claimStatusLabel(target.claimStatus, tEnglish);
-    notes.push(
-      `This entry is in a monthly bill marked "${label}". Saving changes the bill's total.` +
-        (target.claimStatus === "PAID"
-          ? " If the amount goes up or it moves to another month, the bill reopens for the difference."
-          : ""),
-    );
+    const status = claimStatusLabel(target.claimStatus, t);
+    notes.push(t(target.claimStatus === "PAID" ? "edit.note.billedPaid" : "edit.note.billed", { status }));
   }
   if (target.crUsedBy) {
+    const leave = target.crUsedBy.leave;
     notes.push(
-      `This CR is used by “${target.crUsedBy}”. It stays with that leave as long as the new date and days still cover it.`,
+      t("edit.note.crUsed", {
+        // Named from the leave's own facts, not the English title stored with it (D6).
+        leave: leave
+          ? formatEventCardDisplay(
+              {
+                domain: leave.domain,
+                eventType: leave.eventType,
+                title: leave.title,
+                occurredAt: leave.occurredAt,
+                payload: (leave.payload ?? undefined) as EventPayload | undefined,
+              },
+              i18n,
+            ).headline
+          : domainLabel("LEAVE", t),
+      }),
     );
   }
 
@@ -242,14 +256,14 @@ export default async function EditEventPage({
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to entry
+          {t("edit.back")}
         </Link>
       </div>
       {form ?? (
         <Card className="mx-auto max-w-lg">
           <CardContent className="flex items-start gap-3 p-4 text-sm">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <p>{target.reason ?? "This entry can't be edited"}</p>
+            <p>{t("edit.locked")}</p>
           </CardContent>
         </Card>
       )}
@@ -262,11 +276,12 @@ export default async function EditEventPage({
       )}
       {form && (
         <p className="mx-auto max-w-lg text-xs text-muted-foreground">
-          Saving replaces this entry. The original stays in your history as
-          &ldquo;Edited&rdquo;.
-          {(target.event.eventType === WorkEventType.NIGHT_DUTY_RECORDED ||
-            target.event.eventType === WorkEventType.TRAVEL_RECORDED) &&
-            " The amount is worked out again with your current pay settings."}
+          {t(
+            target.event.eventType === WorkEventType.NIGHT_DUTY_RECORDED ||
+              target.event.eventType === WorkEventType.TRAVEL_RECORDED
+              ? "edit.replacesRecalc"
+              : "edit.replaces",
+          )}
         </p>
       )}
     </div>

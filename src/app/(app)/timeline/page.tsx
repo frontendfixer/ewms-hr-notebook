@@ -33,6 +33,7 @@ export default async function TimelinePage({
 }) {
   const userId = await requireUserId();
   const i18n = await getI18n();
+  const { t } = i18n;
   const params = await searchParams;
   const filters = parseTimelineFilters(params.filter, params.period);
   const limit = parseTimelineLimit(params.limit);
@@ -86,7 +87,7 @@ export default async function TimelinePage({
     <div className="mx-auto min-w-0 max-w-2xl space-y-3">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Timeline</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t("nav.timeline")}</h1>
           <div className="flex items-center gap-0.5 rounded-xl bg-muted p-0.5 max-[379px]:w-full max-[379px]:justify-between">
             <Suspense>
               <TimelineDomainChips />
@@ -95,7 +96,7 @@ export default async function TimelinePage({
           </div>
         </div>
         {/* Cells sit on a 1px border-coloured gap, so a long figure wraps to a new row with dividers intact instead of breaking mid-number. */}
-        <dl aria-label="Filtered totals" className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 text-card-foreground shadow-sm">
+        <dl aria-label={t("timeline.totals")} className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 text-card-foreground shadow-sm">
           {stats.map(({ label, value, domain }) => {
             const styles = DOMAIN_STYLES[domain ?? "META"];
             return (
@@ -117,16 +118,16 @@ export default async function TimelinePage({
         <div className="px-2 py-12 text-center text-sm text-muted-foreground">
           {hasFilters ? (
             <>
-              <p>Nothing matches these filters.</p>
+              <p>{t("timeline.noMatch")}</p>
               <Link
                 href="/timeline"
                 className="mt-2 inline-block font-medium text-primary hover:underline"
               >
-                Show everything
+                {t("timeline.showAll")}
               </Link>
             </>
           ) : (
-            <p>No records yet. Tap + to add your first entry.</p>
+            <p>{t("timeline.empty")}</p>
           )}
         </div>
       ) : (
@@ -156,7 +157,7 @@ export default async function TimelinePage({
       )}
 
       {cutOff && (
-        <p className="text-center text-xs text-muted-foreground">Showing {rows.length} of {matches.length} entries</p>
+        <p className="text-center text-xs text-muted-foreground">{t("timeline.showing", { shown: rows.length, total: matches.length })}</p>
       )}
       {mayHaveMore && (
         <Link
@@ -164,7 +165,7 @@ export default async function TimelinePage({
           scroll={false}
           className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-card text-sm font-medium text-primary hover:bg-accent"
         >
-          Show older entries
+          {t("timeline.older")}
         </Link>
       )}
     </div>

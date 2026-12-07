@@ -6,6 +6,7 @@ import {
   LeaveType,
   Prisma,
   WorkEventType,
+  type WorkEvent,
 } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
@@ -223,7 +224,8 @@ export const eventService = {
 
     const none = { claimStatus: null, crUsedBy: null } as {
       claimStatus: ClaimStatus | null;
-      crUsedBy: string | null;
+      /** The leave using this CR (the entry, not its English title, so the page can word it per language). */
+      crUsedBy: { leave: WorkEvent | null } | null;
     };
 
     if (
@@ -261,7 +263,7 @@ export const eventService = {
         credit,
         reason: editLockReason(work.eventType),
         ...none,
-        crUsedBy: usage ? (usage.parentEvent?.title ?? "a leave") : null,
+        crUsedBy: usage ? { leave: usage.parentEvent } : null,
       };
     }
 

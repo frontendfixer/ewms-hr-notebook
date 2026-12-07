@@ -3,6 +3,7 @@ import { eventService } from "@/lib/services/event-service";
 import { EventCard } from "@/components/timeline/event-card";
 import { EventList } from "@/components/timeline/event-row";
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 
 export default async function SearchPage({
   searchParams,
@@ -10,12 +11,13 @@ export default async function SearchPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const userId = await requireUserId();
+  const t = await getT();
   const { q } = await searchParams;
 
   if (!q || q.length < 2) {
     return (
       <div className="mx-auto max-w-2xl py-12 text-center text-muted-foreground">
-        Enter at least 2 characters to search
+        {t("search.minChars")}
       </div>
     );
   }
@@ -25,10 +27,10 @@ export default async function SearchPage({
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">
-        Results for &ldquo;{q}&rdquo;
+        {t("search.results", { query: q })}
       </h1>
       {events.length === 0 ? (
-        <p className="text-muted-foreground">No matches found</p>
+        <p className="text-muted-foreground">{t("search.none")}</p>
       ) : (
         <EventList>
           {events.map((e) => (
@@ -46,7 +48,7 @@ export default async function SearchPage({
         </EventList>
       )}
       <Link href="/home" className="text-sm text-primary">
-        ← Back home
+        {t("search.backHome")}
       </Link>
     </div>
   );
