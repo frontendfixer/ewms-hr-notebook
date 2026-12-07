@@ -1,12 +1,13 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/config";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
+export function formatCurrency(amount: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
@@ -14,8 +15,8 @@ export function formatCurrency(amount: number): string {
 }
 
 /** Currency with paise, for statements where per-entry amounts must add up. */
-export function formatCurrencyExact(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
+export function formatCurrencyExact(amount: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency: "INR",
     minimumFractionDigits: 2,
@@ -26,8 +27,8 @@ export function formatCurrencyExact(amount: number): string {
 /** All user-facing dates are shown in Indian Standard Time. */
 export const APP_TIME_ZONE = "Asia/Kolkata";
 
-export function formatDate(date: Date | string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDate(date: Date | string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -35,8 +36,8 @@ export function formatDate(date: Date | string): string {
   }).format(new Date(date));
 }
 
-export function formatMonthYear(date: Date | string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatMonthYear(date: Date | string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     month: "long",
     year: "numeric",
     timeZone: APP_TIME_ZONE,
@@ -51,8 +52,8 @@ export function daysSince(date: Date | string, now: Date = new Date()): number {
 }
 
 /** "Sat, 7 Nov": the weekday matters when checking a duty or journey against a roster. */
-export function formatDayWithWeekday(date: Date | string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDayWithWeekday(date: Date | string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -60,8 +61,8 @@ export function formatDayWithWeekday(date: Date | string): string {
   }).format(new Date(date));
 }
 
-export function formatShortDate(date: Date | string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatShortDate(date: Date | string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: "numeric",
     month: "short",
     timeZone: APP_TIME_ZONE,
