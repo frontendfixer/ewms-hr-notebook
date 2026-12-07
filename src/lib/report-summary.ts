@@ -27,6 +27,14 @@ export function shortMonthLabel({ year, month }: ReportMonth, locale: Locale = D
   }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
+/** "Nov" / "नव॰": the month's short name alone, for a label that already says which year. */
+export function shortMonthName({ year, month }: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
+  return cachedDateFormat(locale, "utcShortMonth", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
 /** One letter standing for a month under a chart bar: the first letter of its name in that language. */
 export function monthInitial(month: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
   const name = monthLabel(month, locale);

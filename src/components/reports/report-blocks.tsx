@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { claimStatusLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { SlotText, slotMarker } from "@/components/slot-text";
+import { claimStatusLabel, domainLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { leaveTypeHeadline, leaveTypeShortLabel } from "@/lib/leave-types";
+import { awayText, CR_STATUS_KEYS, crRowTitle } from "@/lib/report-text";
+import { financialYearLabel } from "@/lib/report-summary";
 import { getI18n } from "@/i18n/server";
 import type { EventDomain } from "@/generated/prisma/client";
 import type { CrRow, LeaveRow, NdaRow, SettlementInfo, TaRow } from "@/lib/services/report-service";
@@ -26,13 +30,14 @@ import {
   shortMonthLabel,
 } from "@/lib/report-summary";
 import type { ReportMonth } from "@/lib/report-types";
+import type { Locale } from "@/i18n/config";
+import type { Translator } from "@/i18n/translate";
 import {
   cn,
   formatCurrency,
   formatCurrencyExact,
   formatDate,
   formatDayWithWeekday,
-  formatShortDate,
 } from "@/lib/utils";
 
 /** 0.5 CR and 9.6 h lose float noise but keep the fraction. */
@@ -40,13 +45,14 @@ function num(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
 
-function days(n: number): string {
-  return `${num(n)} day${n === 1 ? "" : "s"}`;
+/** "1 day" / "0.5 days" in the active language. */
+function daysText(n: number, t: Translator): string {
+  return t("event.days", { count: Math.round(n * 100) / 100 });
 }
 
 // ─── Summary ───────────────────────────────────────────────────
 
-export function SummaryCard({
+export async function SummaryCard({
   nda,
   ta,
   ndaCount,
@@ -75,6 +81,8 @@ export function SummaryCard({
   leaveCount: number;
   balances: { cr: number; cl: number; lap: number; lhap: number };
 }) {
+  const { t, locale } = await getI18n();
+  const money = (n: number) => formatCurrencyExact(n, locale);
   const total = nda + ta;
   const delta = monthDelta(total, previousTotal);
   const bills = rollUpClaims(claims);
@@ -84,8 +92,8 @@ export function SummaryCard({
     <Card className="space-y-3 p-4 break-inside-avoid">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Claims in {monthName}</p>
-          <p className="text-3xl font-bold leading-tight tabular-nums">{formatCurrencyExact(total)}</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("report.claimsIn", { month: monthName })}</p>
+          <p className="text-3xl font-bold leading-tight tabular-nums">{money(total)}</p>
         </div>
         {delta && (
           <span
@@ -99,8 +107,8 @@ export function SummaryCard({
             {delta.direction === "up" && <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />}
             {delta.direction === "down" && <ArrowDownRight className="h-3.5 w-3.5" aria-hidden />}
             {delta.direction === "same"
-              ? `Same as ${previousLabel}`
-              : `${formatCurrencyExact(delta.diff)} vs ${previousLabel}`}
+              ? t("report.deltaSame", { month: previousLabel })
+              : t("report.deltaVs", { amount: money(delta.diff), month: previousLabel })}
           </span>
         )}
       </div>
@@ -110,7 +118,7 @@ export function SummaryCard({
           <div
             className="flex h-1.5 overflow-hidden rounded-full bg-muted"
             role="img"
-            aria-label={`Night duty ${ndaShare}%, travel ${100 - ndaShare}%`}
+            aria-label={t("report.share", { nda: ndaShare, ta: 100 - ndaShare })}
           >
             <span className={cn("h-full", DOMAIN_STYLES.NIGHT_DUTY.bar)} style={{ width: `${ndaShare}%` }} />
             <span className={cn("h-full", DOMAIN_STYLES.TRAVEL.bar)} style={{ width: `${100 - ndaShare}%` }} />
@@ -118,11 +126,11 @@ export function SummaryCard({
           <div className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className={cn("h-2 w-2 rounded-full", DOMAIN_STYLES.NIGHT_DUTY.dot)} aria-hidden />
-              NDA {formatCurrencyExact(nda)} · {ndaCount} night{ndaCount === 1 ? "" : "s"}
+              {t("report.line.nda", { amount: money(nda), count: ndaCount })}
             </span>
             <span className="flex items-center gap-1.5">
               <span className={cn("h-2 w-2 rounded-full", DOMAIN_STYLES.TRAVEL.dot)} aria-hidden />
-              TA {formatCurrencyExact(ta)} · {taCount} trip{taCount === 1 ? "" : "s"}
+              {t("report.line.ta", { amount: money(ta), count: taCount })}
             </span>
           </div>
         </div>
@@ -132,39 +140,35 @@ export function SummaryCard({
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
           {bills.unbilled > 0 && (
             <span>
-              Not billed yet{" "}
-              <b className="font-semibold tabular-nums text-foreground">{formatCurrencyExact(bills.unbilled)}</b>
+              <BoldAmount message={t("report.bills.unbilled", { amount: slotMarker("amount") })} amount={money(bills.unbilled)} />
             </span>
           )}
           {bills.billed && (
             <>
               <span>
-                Received{" "}
-                <b className="font-semibold tabular-nums text-foreground">{formatCurrencyExact(bills.paid)}</b>
+                <BoldAmount message={t("report.bills.received", { amount: slotMarker("amount") })} amount={money(bills.paid)} />
               </span>
               {bills.outstanding > 0 && (
                 <span>
-                  {bills.shortPaid ? "Short by" : "Due"}{" "}
-                  <b
-                    className={cn(
-                      "font-semibold tabular-nums",
-                      bills.outstanding > 0 ? "text-amber-700 dark:text-amber-300" : "text-foreground",
-                    )}
-                  >
-                    {formatCurrencyExact(bills.outstanding)}
-                  </b>
+                  <BoldAmount
+                    message={t(bills.shortPaid ? "report.bills.shortBy" : "report.bills.due", {
+                      amount: slotMarker("amount"),
+                    })}
+                    amount={money(bills.outstanding)}
+                    className="text-amber-700 dark:text-amber-300"
+                  />
                 </span>
               )}
             </>
           )}
           {bills.allPaid && (
             <Badge variant="success" className="px-2 py-0 text-[11px]">
-              All paid
+              {t("report.allPaid")}
             </Badge>
           )}
           {bills.shortPaid && (
             <Badge variant="warning" className="px-2 py-0 text-[11px]">
-              Short-paid
+              {t("claim.shortPaid")}
             </Badge>
           )}
         </p>
@@ -176,8 +180,8 @@ export function SummaryCard({
             <Award className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span>
-            <b className="block text-sm font-semibold tabular-nums">+{num(crEarned)} CR</b>
-            <span className="text-muted-foreground">{crUsed > 0 ? `${num(crUsed)} used` : "earned"}</span>
+            <b className="block text-sm font-semibold tabular-nums">{t("cr.value", { amount: num(crEarned) })}</b>
+            <span className="text-muted-foreground">{crUsed > 0 ? t("report.cr.usedFigure", { amount: num(crUsed) }) : t("report.cr.earnedFigure")}</span>
           </span>
         </p>
         <p className="flex items-center gap-2">
@@ -185,23 +189,23 @@ export function SummaryCard({
             <Palmtree className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span>
-            <b className="block text-sm font-semibold tabular-nums">{days(leaveDays)}</b>
+            <b className="block text-sm font-semibold tabular-nums">{daysText(leaveDays, t)}</b>
             <span className="text-muted-foreground">
-              leave · {leaveCount} entr{leaveCount === 1 ? "y" : "ies"}
+              {t("report.leave.figure", { count: leaveCount })}
             </span>
           </span>
         </p>
       </div>
 
       <div>
-        <p className="mb-1 px-1 text-[11px] font-medium text-muted-foreground">Balances today</p>
+        <p className="mb-1 px-1 text-[11px] font-medium text-muted-foreground">{t("report.balancesToday")}</p>
         <dl className="grid grid-cols-4 gap-1 rounded-xl bg-muted/50 p-2 text-center">
           {(
             [
-              ["CL", balances.cl],
-              ["LAP", balances.lap],
-              ["LHAP", balances.lhap],
-              ["CR", balances.cr],
+              [leaveTypeShortLabel("CL", t), balances.cl],
+              [leaveTypeShortLabel("LAP", t), balances.lap],
+              [leaveTypeShortLabel("LHAP", t), balances.lhap],
+              [domainLabel("CR", t), balances.cr],
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="flex flex-col-reverse">
@@ -215,6 +219,16 @@ export function SummaryCard({
   );
 }
 
+/** A message whose `{amount}` slot is the bold figure, so the language decides where the figure goes. */
+function BoldAmount({ message, amount, className }: { message: string; amount: string; className?: string }) {
+  return (
+    <SlotText
+      message={message}
+      slots={{ amount: <b className={cn("font-semibold tabular-nums", className ?? "text-foreground")}>{amount}</b> }}
+    />
+  );
+}
+
 // ─── Sections ──────────────────────────────────────────────────
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -225,17 +239,17 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 };
 
 async function SettlementFooter({ info }: { info: SettlementInfo }) {
-  const { t } = await getI18n();
+  const { t, locale } = await getI18n();
   if (!info) {
     return (
-      <p className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">Not yet billed</p>
+      <p className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">{t("report.footer.notYetBilled")}</p>
     );
   }
   // A draft bill has nothing received and nothing "due" yet.
   const draft = info.status === "DRAFT";
   const figures = [
-    ...(!draft && info.paid > 0 ? [`received ${formatCurrencyExact(info.paid)}`] : []),
-    ...(!draft && info.outstanding > 0 ? [`due ${formatCurrencyExact(info.outstanding)}`] : []),
+    ...(!draft && info.paid > 0 ? [t("report.footer.received", { amount: formatCurrencyExact(info.paid, locale) })] : []),
+    ...(!draft && info.outstanding > 0 ? [t("report.footer.due", { amount: formatCurrencyExact(info.outstanding, locale) })] : []),
   ];
   return (
     <div className="flex min-h-11 items-center gap-2 border-t border-border/60 px-4 text-xs text-muted-foreground">
@@ -247,17 +261,17 @@ async function SettlementFooter({ info }: { info: SettlementInfo }) {
         href={`/claims/${info.id}`}
         className="-mr-2 ml-auto flex min-h-11 shrink-0 items-center px-2 font-medium text-primary hover:underline print:hidden"
       >
-        Open bill
+        {t("report.footer.open")}
       </Link>
     </div>
   );
 }
 
-function Section({
+async function Section({
   domain,
   title,
   count,
-  countLabel,
+  countText,
   total,
   csvKind,
   monthKey,
@@ -268,7 +282,8 @@ function Section({
   domain: Exclude<EventDomain, "META">;
   title: string;
   count: number;
-  countLabel: string;
+  /** "3 nights": the count in words, in the user's language. */
+  countText: string;
   total?: string;
   csvKind: string;
   monthKey: string;
@@ -276,6 +291,7 @@ function Section({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = await getI18n();
   const Icon = SECTION_ICONS[domain];
   const styles = DOMAIN_STYLES[domain];
   const tile = (
@@ -303,14 +319,12 @@ function Section({
         {tile}
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold leading-tight">{title}</h2>
-          <p className="text-xs text-muted-foreground">
-            {count} {countLabel}
-          </p>
+          <p className="text-xs text-muted-foreground">{countText}</p>
         </div>
         {total && <p className="text-base font-bold tabular-nums">{total}</p>}
         <a
           href={`/api/export/monthly?kind=${csvKind}&month=${monthKey}`}
-          aria-label={`Download ${title} as CSV`}
+          aria-label={t("report.downloadCsv", { title })}
           className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground print:hidden"
         >
           <Download className="h-4 w-4" aria-hidden />
@@ -356,7 +370,7 @@ function Row({
   );
 }
 
-export function NdaSection({
+export async function NdaSection({
   rows,
   total,
   settlement,
@@ -367,38 +381,39 @@ export function NdaSection({
   settlement: SettlementInfo;
   monthKey: string;
 }) {
+  const { t, locale } = await getI18n();
   return (
     <Section
       domain="NIGHT_DUTY"
-      title="Night duty"
+      title={t("event.nightDuty")}
       count={rows.length}
-      countLabel={rows.length === 1 ? "night" : "nights"}
-      total={formatCurrencyExact(total)}
+      countText={t("claims.row.nightDuty", { count: rows.length })}
+      total={formatCurrencyExact(total, locale)}
       csvKind="nda"
       monthKey={monthKey}
-      empty="none this month"
+      empty={t("report.empty.none")}
       footer={<SettlementFooter info={settlement} />}
     >
       {rows.map((r) => (
         <Row
           key={r.date.toISOString()}
-          title={formatDayWithWeekday(r.date)}
+          title={formatDayWithWeekday(r.date, locale)}
           meta={[
             r.duty,
-            `${num(r.nightHours)}h night`,
-            `${num(r.weightageHours)}h paid`,
-            `${formatCurrencyExact(r.hourlyRate)}/h`,
-            ...(r.daPercent != null ? [`DA ${num(r.daPercent)}%`] : []),
+            t("report.nda.nightHours", { hours: num(r.nightHours) }),
+            t("report.nda.paidHours", { hours: num(r.weightageHours) }),
+            t("report.nda.rate", { rate: formatCurrencyExact(r.hourlyRate, locale) }),
+            ...(r.daPercent != null ? [t("report.nda.da", { percent: num(r.daPercent) })] : []),
           ]}
           note={r.remarks}
-          value={formatCurrencyExact(r.amount)}
+          value={formatCurrencyExact(r.amount, locale)}
         />
       ))}
     </Section>
   );
 }
 
-export function TaSection({
+export async function TaSection({
   rows,
   total,
   settlement,
@@ -409,40 +424,36 @@ export function TaSection({
   settlement: SettlementInfo;
   monthKey: string;
 }) {
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
   return (
     <Section
       domain="TRAVEL"
-      title="Travelling allowance"
+      title={t("report.section.ta")}
       count={rows.length}
-      countLabel={rows.length === 1 ? "journey" : "journeys"}
-      total={formatCurrencyExact(total)}
+      countText={t("claims.row.travel", { count: rows.length })}
+      total={formatCurrencyExact(total, locale)}
       csvKind="ta"
       monthKey={monthKey}
-      empty="no journeys this month"
+      empty={t("report.empty.ta")}
       footer={<SettlementFooter info={settlement} />}
     >
       {rows.map((r, i) => (
         <Row
           key={`${r.date.toISOString()}-${i}`}
-          title={r.route || "Journey"}
+          title={r.route || t("report.journey")}
           meta={[
-            formatDayWithWeekday(r.date),
-            ...(r.away ? [r.away] : []),
-            `${num(r.claimPercent)}% of ${formatCurrency(r.dailyRate)}`,
+            formatDayWithWeekday(r.date, locale),
+            ...(awayText(r, i18n) ? [awayText(r, i18n)] : []),
+            t("report.ta.percentOf", { percent: num(r.claimPercent), rate: formatCurrency(r.dailyRate, locale) }),
             ...(r.purpose && r.purpose !== r.route.split(" → ").at(-1) ? [r.purpose] : []),
           ]}
           note={r.remarks}
-          value={formatCurrencyExact(r.amount)}
+          value={formatCurrencyExact(r.amount, locale)}
         />
       ))}
     </Section>
   );
-}
-
-/** "Sunday · 1 Nov" (the weekday is already in the label); holidays keep their weekday. */
-function crTitle(r: CrRow): string {
-  if (r.dayLabel === "Sunday") return `Sunday · ${formatShortDate(r.workDate)}`;
-  return `${r.dayLabel ? `${r.dayLabel} · ` : ""}${formatDayWithWeekday(r.workDate)}`;
 }
 
 const CR_STATUS_VARIANT = {
@@ -452,58 +463,62 @@ const CR_STATUS_VARIANT = {
   Expired: "critical",
 } as const;
 
-export function CrSection({ rows, monthKey }: { rows: CrRow[]; monthKey: string }) {
+export async function CrSection({ rows, monthKey }: { rows: CrRow[]; monthKey: string }) {
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
   const earned = rows.reduce((s, r) => s + r.earned, 0);
   return (
     <Section
       domain="CR"
-      title="CR earned"
+      title={t("cr.headline.earned")}
       count={rows.length}
-      countLabel={rows.length === 1 ? "credit" : "credits"}
+      countText={t("report.count.credits", { count: rows.length })}
       total={`+${num(earned)}`}
       csvKind="cr"
       monthKey={monthKey}
-      empty="none earned this month"
+      empty={t("report.empty.cr")}
     >
       {rows.map((r) => (
         <Row
           key={r.workDate.toISOString()}
-          title={crTitle(r)}
+          title={crRowTitle(r, i18n)}
           meta={[
-            `Earned ${num(r.earned)}`,
-            ...(r.used > 0 ? [`Used ${num(r.used)}`] : []),
-            ...(r.expiresAt ? [`Valid till ${formatDate(r.expiresAt)}`] : []),
+            t("report.cr.earned", { amount: num(r.earned) }),
+            ...(r.used > 0 ? [t("report.cr.used", { amount: num(r.used) })] : []),
+            ...(r.expiresAt ? [t("report.cr.validTill", { date: formatDate(r.expiresAt, locale) })] : []),
           ]}
-          pill={{ label: r.status, variant: CR_STATUS_VARIANT[r.status] }}
+          pill={{ label: t(CR_STATUS_KEYS[r.status]), variant: CR_STATUS_VARIANT[r.status] }}
         />
       ))}
     </Section>
   );
 }
 
-/** "CL" becomes "CL leave"; "Paternity leave" and "Joining time" already read well. */
-function leaveTitle(type: string): string {
-  return /leave$|time$/i.test(type) ? type : `${type} leave`;
+/** "CL leave", "Paternity leave", "Joining time": what a row calls this leave, in the active language. */
+function leaveTitle(r: LeaveRow, t: Translator): string {
+  if (r.usesCr) return domainLabel("CR_LEAVE", t);
+  return r.leaveType ? leaveTypeHeadline(r.leaveType, t) : domainLabel("LEAVE", t);
 }
 
-function leaveRange(r: LeaveRow): string {
+function leaveRange(r: LeaveRow, locale: Locale): string {
   return r.endDate > r.startDate
-    ? `${formatDayWithWeekday(r.startDate)} – ${formatDayWithWeekday(r.endDate)}`
-    : formatDayWithWeekday(r.startDate);
+    ? `${formatDayWithWeekday(r.startDate, locale)} – ${formatDayWithWeekday(r.endDate, locale)}`
+    : formatDayWithWeekday(r.startDate, locale);
 }
 
-export function LeaveSection({ rows, monthKey }: { rows: LeaveRow[]; monthKey: string }) {
+export async function LeaveSection({ rows, monthKey }: { rows: LeaveRow[]; monthKey: string }) {
+  const { t, locale } = await getI18n();
   const totalDays = rows.reduce((s, r) => s + r.days, 0);
   return (
     <Section
       domain="LEAVE"
-      title="Leave taken"
+      title={t("report.section.leave")}
       count={rows.length}
-      countLabel={rows.length === 1 ? "entry" : "entries"}
-      total={days(totalDays)}
+      countText={t("report.count.entries", { count: rows.length })}
+      total={daysText(totalDays, t)}
       csvKind="leave"
       monthKey={monthKey}
-      empty="none this month"
+      empty={t("report.empty.none")}
     >
       {rows.map((r) => {
         const kind = r.type === "CR" ? "CR_LEAVE" : "LEAVE";
@@ -514,12 +529,12 @@ export function LeaveSection({ rows, monthKey }: { rows: LeaveRow[]; monthKey: s
             title={
               <span className={cn("inline-flex items-center gap-1.5", DOMAIN_STYLES[kind].label)}>
                 <Icon className="size-3.5 shrink-0" aria-hidden />
-                {leaveTitle(r.type)}
+                {leaveTitle(r, t)}
               </span>
             }
-            meta={[leaveRange(r)]}
+            meta={[leaveRange(r, locale)]}
             note={r.reason}
-            value={days(r.days)}
+            value={daysText(r.days, t)}
           />
         );
       })}
@@ -546,33 +561,45 @@ export async function FinancialYearCard({
   };
   selected: ReportMonth;
 }) {
-  const { locale } = await getI18n();
+  const { t, locale } = await getI18n();
+  const money = (n: number) => formatCurrencyExact(n, locale);
   const heights = barPercents(fy.months.map((m) => m.amount));
+  const bold = (text: string) => <b className="font-semibold text-foreground tabular-nums">{text}</b>;
   return (
     <Card className="space-y-3 p-4 break-inside-avoid">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{fy.label} so far</h2>
-        <p className="text-base font-bold tabular-nums">{formatCurrencyExact(fy.nda + fy.ta)}</p>
+        <h2 className="text-sm font-semibold">{t("report.fy.soFar", { label: financialYearLabel(fy.startYear, t) })}</h2>
+        <p className="text-base font-bold tabular-nums">{money(fy.nda + fy.ta)}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
-          NDA <b className="font-semibold text-foreground tabular-nums">{formatCurrencyExact(fy.nda)}</b> · {fy.nights}{" "}
-          night{fy.nights === 1 ? "" : "s"}
+          <SlotText
+            message={t("report.line.nda", { amount: slotMarker("amount"), count: fy.nights })}
+            slots={{ amount: bold(money(fy.nda)) }}
+          />
         </span>
         <span>
-          TA <b className="font-semibold text-foreground tabular-nums">{formatCurrencyExact(fy.ta)}</b> · {fy.journeys}{" "}
-          trip{fy.journeys === 1 ? "" : "s"}
+          <SlotText
+            message={t("report.line.ta", { amount: slotMarker("amount"), count: fy.journeys })}
+            slots={{ amount: bold(money(fy.ta)) }}
+          />
         </span>
         <span>
-          Leave <b className="font-semibold text-foreground tabular-nums">{days(fy.leaveDays)}</b>
+          <SlotText
+            message={t("report.fy.leave", { days: slotMarker("days") })}
+            slots={{ days: bold(daysText(fy.leaveDays, t)) }}
+          />
         </span>
         <span>
-          CR earned <b className="font-semibold text-foreground tabular-nums">+{num(fy.crEarned)}</b>
+          <SlotText
+            message={t("report.fy.crEarned", { amount: slotMarker("amount") })}
+            slots={{ amount: bold(`+${num(fy.crEarned)}`) }}
+          />
         </span>
       </div>
 
-      <ol className="grid h-20 grid-cols-12 items-end gap-1 print:hidden" aria-label="Claims by month">
+      <ol className="grid h-20 grid-cols-12 items-end gap-1 print:hidden" aria-label={t("report.chart")}>
         {fy.months.map((m, i) => {
           const key = `${m.year}-${String(m.month).padStart(2, "0")}`;
           const active = m.year === selected.year && m.month === selected.month;
@@ -580,7 +607,7 @@ export async function FinancialYearCard({
             <li key={key} className="h-full">
             <Link
               href={`/reports?month=${key}`}
-              aria-label={`${shortMonthLabel(m, locale)}: ${formatCurrencyExact(m.amount)}`}
+              aria-label={t("report.bar", { month: shortMonthLabel(m, locale), amount: money(m.amount) })}
               aria-current={active ? "true" : undefined}
               className="group flex h-full min-w-0 flex-col justify-end gap-1"
             >

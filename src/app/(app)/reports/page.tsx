@@ -22,10 +22,10 @@ import {
   isSameMonth,
   monthLabel,
   shiftMonth,
-  shortMonthLabel,
+  shortMonthName,
 } from "@/lib/report-summary";
 
-import { getLocale } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
 
 export default async function ReportsPage({
   searchParams,
@@ -33,7 +33,7 @@ export default async function ReportsPage({
   searchParams: Promise<{ month?: string }>;
 }) {
   const userId = await requireUserId();
-  const locale = await getLocale();
+  const { t, locale } = await getI18n();
   const month = parseReportMonth((await searchParams).month);
   const key = reportMonthKey(month);
   const prevMonth = shiftMonth(month, -1);
@@ -54,14 +54,12 @@ export default async function ReportsPage({
     : await reportService.getMonthClaimTotal(userId, prevMonth);
 
   const label = monthLabel(month, locale);
-  // English until Phase 4e translates the sentences these sit in.
-  const labelEn = monthLabel(month, "en");
   const onCurrentMonth = isSameMonth(month, currentReportMonth());
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-3">
       <header className="flex items-center justify-between gap-3 px-1 print:hidden">
-        <h1 className="text-lg font-semibold leading-tight">Reports</h1>
+        <h1 className="text-lg font-semibold leading-tight">{t("nav.reports")}</h1>
         <div className="flex items-center gap-2">
           <PrintButton />
           <Link
@@ -69,7 +67,7 @@ export default async function ReportsPage({
             className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-input bg-background px-3 text-xs font-medium hover:bg-accent"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            Insights
+            {t("report.insights")}
           </Link>
         </div>
       </header>
@@ -83,7 +81,7 @@ export default async function ReportsPage({
       />
 
       <div className="hidden print:block">
-        <h1 className="text-xl font-bold">Statement — {labelEn}</h1>
+        <h1 className="text-xl font-bold">{t("report.printTitle", { month: label })}</h1>
         <p className="text-sm">
           {user?.name}
           {user?.profile?.designation && ` · ${user.profile.designation}`}
@@ -97,8 +95,8 @@ export default async function ReportsPage({
         ndaCount={statement.nda.rows.length}
         taCount={statement.ta.rows.length}
         previousTotal={previousTotal}
-        previousLabel={`${shortMonthLabel(prevMonth, "en").split(" ")[0]}`}
-        monthName={labelEn}
+        previousLabel={shortMonthName(prevMonth, locale)}
+        monthName={label}
         claims={[
           { total: statement.nda.total, settlement: statement.nda.settlement },
           { total: statement.ta.total, settlement: statement.ta.settlement },
