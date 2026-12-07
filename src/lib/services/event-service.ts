@@ -1157,7 +1157,8 @@ export const eventService = {
       from?: Date;
       to?: Date;
       search?: string;
-      limit?: number;
+      /** null includes every match for full-period totals. */
+      limit?: number | null;
       cursor?: string;
       rootOnly?: boolean;
       /** Restrict to these event types (wins over `rootOnly`). */
@@ -1204,7 +1205,7 @@ export const eventService = {
     return prisma.workEvent.findMany({
       where,
       orderBy: { occurredAt: "desc" },
-      take: options.limit ?? 50,
+      take: options.limit === null ? undefined : options.limit ?? 50,
       ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
     });
   },

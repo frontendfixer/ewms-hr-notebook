@@ -35,8 +35,3 @@ export function domainDotClass(domain: EventKind) {
 export function domainBarClass(domain: EventKind) {
   return DOMAIN_STYLES[domain].bar;
 }
-
-export function domainChipActiveClass(domain: EventKind) {
-  const styles = DOMAIN_STYLES[domain];
-  return cn(styles.chipActive, styles.border);
-}
