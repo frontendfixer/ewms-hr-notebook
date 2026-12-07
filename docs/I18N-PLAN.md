@@ -255,11 +255,12 @@ before that person's time is spent.
 - [ ] Phase 4: screens, one PR each (+ council check)
   - [x] 4a Home: page, summary card, feed widgets (on branch `feat/hindi-i18n`)
     - [x] 4a council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
-  - [ ] 4b Add flows
-  - [ ] 4c Records
-  - [ ] 4d Claims
-  - [ ] 4e Reports
-  - [ ] 4f Account screens
+  - [x] 4b Add flows (on branch `feat/hindi-i18n`, uncommitted)
+  - [x] 4c Records
+  - [x] 4d Claims
+  - [x] 4e Reports
+  - [x] 4f Account screens
+  - [x] 4b–4f council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 4b–4f council outcome")
 - [ ] Phase 5: server messages (+ council check)
 - [ ] Phase 6: QA and hardening (+ council check)
 
@@ -324,10 +325,46 @@ Declined, with reason:
 - Translating stored event titles in the database (D6 says stored data stays English).
 - Translating user-entered text (holiday names, remarks, places).
 
-Flagged, left for Phase 4: English page chrome on the screens that now show Hindi rows: claims overview and
+Flagged, left for Phase 4 (done in 4b–4f): English page chrome on the screens that now show Hindi rows: claims overview and
 detail text, forms, report blocks, the event detail heading and "Related" titles, "Billed monthly in …",
 calendar grid, month title and aria labels (date-fns, Phase 4c), the `/leaves` headings and CR-credit list,
 home ("Needs attention" lists stored titles such as "Paternity leave leave — …": done in Phase 4a), `LeaveRow.type` in report rows.
+
+### Phase 4b–4f outcome (implemented; council check not yet run)
+
+What changed:
+- **Add flows (4b):** the CR, leave, night-duty and travel forms and their previews use whole-message keys.
+  `components/ui` stays free of `@/i18n`, so `components/localized-pickers.tsx` wraps `DatePicker`,
+  `DateRangePicker` and `Label` with the active language (Hindi calendar labels from
+  `react-day-picker/locale/hi`, Latin digits). A message may mark one link as `[[text]]` (`link-text.ts`,
+  `LinkedText`); `SlotText` places elements (bold amounts) inside a whole message so Hindi can reorder them.
+- **Records (4c):** timeline, filters, row menu, delete, search, entry detail and edit pages, and the calendar.
+  The detail heading, "Related" list and "Billed monthly in …" are built from the entry (`formatEventCardDisplay`),
+  never the stored English title. `getEditTarget().crUsedBy` now returns the leave entry, not its title; the edit
+  page words the note. The service's lock `reason` stays English (Phase 5); screens show `edit.locked`. The
+  calendar grid uses `Intl` for month, weekday initials and aria labels (no date-fns `format` for text).
+- **Claims (4d):** overview, rows, bill detail and the status steps. Amounts take the active locale.
+- **Reports (4e):** statement, summary card, financial year card, month picker, print button, insights. The service
+  keeps English fields for the CSV (D7) and adds structured ones (`departureTime`, `returnTime`, `returnDate`,
+  `dayKind`, `leaveType`, `usesCr`); `src/lib/report-text.ts` words them. `InsightsData.monthLabel` was removed.
+- **Account screens (4f):** leaves, settings, holidays (national holiday names via `holidayName`), profile,
+  onboarding, update prompt. `/offline` stays `force-static` and shows English and Hindi, each with its own `lang`.
+
+How it was verified: `bunx tsc --noEmit`, `bun run lint`, `bun run test` (335 tests at that point; 344 after the council fixes), `bun run build` all pass;
+a headless Chrome walk of 23 screens (add forms, timeline and filters, search, entry detail, CR/night-duty edit,
+calendar, claims list and detail, reports, insights, leaves, settings, holidays, profile, offline) at 360 px and
+1280 px, light and dark, in Hindi and English, against a local MySQL with seeded legacy rows: no horizontal
+overflow, and the only Latin text left in Hindi is user-entered (places, remarks, custom holiday names) and the
+language switcher's own "English" label. Not walked in the browser: the onboarding wizard, the update prompt
+toast (production-only service worker), and the date-picker popovers' Hindi labels.
+
+Flagged, left for later phases (not blocking):
+- Server-action and service error strings, zod messages and `crEditConflict` text are still English (Phase 5).
+- Search matches the stored English `title` and the user's `remarks`: a Hindi query will not find an entry by
+  its Hindi-rendered words (D6). Needs a decision in Phase 6.
+- Tab titles (`metadata`) such as the login page's "Sign in" are static English.
+- Month boundaries in the insights and statement queries still use the server calendar (see 4a outcome).
+- The dev-only login buttons ("Dev user", "Development only: skip Google") stay English.
 
 ### Phase 4a council outcome
 
@@ -373,3 +410,48 @@ Declined, with reason:
 Flagged for later phases: holiday names on the holidays screen should use `holidayName` (4f); the Insights
 page still shows the English `monthLabel` (4e); a holiday typed by the user with exactly a national holiday's
 English name also reads in Hindi (documented in `holiday-names.ts`).
+
+### Phase 4b–4f council outcome
+
+Reviewed on the uncommitted diff by Opus 5.5 (high) and GPT Sol 6.2 (high). Neither found a blocking problem in the
+architecture; the findings were edge cases in stored data, one D3 slip and some test and wording gaps.
+
+Fixed (each with a regression test in `tests/unit/phase4-pages.test.ts`):
+- The entry detail page named its monthly bill with the generic card builder, so a bill with a missing month showed the
+  stored English title and `year: 1e9` threw. It now uses `billRefOf`/`billName` like Home; `validBillMonth` lives in
+  `event-card-display.ts` and the card builder gives up quietly on an unusable month.
+- A statement CR row with a non-string stored `dayLabel` (`42`) threw on `.trim()`; it now reads as "no label".
+- A statement leave row with no `leaveType`/`usesCr` in its payload showed a generic "Leave"; `leaveFieldsOf` falls back
+  to the legacy title (never displayed) for पैटरनिटी लीव, सीआर लीव and the like. A row with neither now says "Leave" in the CSV
+  instead of `"undefined"`.
+- A malformed `returnDate` threw `RangeError` in the statement text and the CSV; both read it as the same day.
+- The Hindi date picker's spoken labels came from date-fns and wrote day numbers in Devanagari digits ("१ दिसंबर"),
+  against D3. `localized-pickers.tsx` overrides the day and grid-cell labels with `hi-IN-u-nu-latn`; a test renders the
+  real `DayPicker` and checks every accessible name.
+- Holiday names: only the exact stored spelling ("Republic Day") is translated, so a user's own "republic day" stays as
+  typed. (This tightened the Phase 4a rule, which also ignored case and padding; its test was updated.)
+- `SlotText` read inherited properties (`__proto__` threw) and mistook an unclosed marker for a slot name; it now uses
+  own-property lookup and shows an unclosed message as text. Tests now render `SlotText` and `LinkedText` instead of
+  only checking `typeof`.
+- The claim step button showed "Saving…" in English while submitting; it passes `common.saving`.
+- Hindi: 18 nuqta spellings removed (the glossary rule), "Insights" is आँकड़े and "Manage Leaves" is लीव प्रबंधन (glossary),
+  "ड्यूटी की रात(ें)" is "ड्यूटी की रातें", the singular of "night duty recorded" agrees ("दर्ज हुई"); a test
+  forbids nuqta forms from coming back. The glossary document's quoted add-CR link matches the catalog.
+- `formatLocalDay` and `formatLocalShortDate` reuse cached `Intl` formatters; an orphaned doc comment was removed; a
+  catalog test that only checked a key exists (already covered by the parity test) was deleted.
+
+Declined, with reason:
+- **Printing follows the UI language (Sol, D7).** The printed statement is the same blocks as the screen (`print:`
+  classes), so an English printout needs a second render of every section. There is no separate PDF export; the CSV
+  (`/api/export/monthly`) is English. Left as a product decision: should a Hindi user's printed statement be
+  Hindi (as built) or English for the office?
+- **Month boundaries differ between the calendar, statement and insights queries (Sol, pre-existing).** Same chain as the
+  Phase 4a decision: fix it as one change in Phase 6.
+- **The update toast keeps its language if the language is switched while an update is waiting (Sol).** It needs a waiting
+  worker at the moment of a switch, and accepting the toast reloads the page anyway.
+- **Store a preset id for national holidays (Sol).** Needs a schema change for a cosmetic edge; the exact-spelling rule
+  removes the case-insensitive surprise.
+
+Flagged for Phase 6: Intl-formatted default dates in pickers could warn about hydration in a browser with older ICU data
+than Node's (not seen; Node and Bun agree on "8 दिस॰ 2026"); add it to the QA list. Hindi strings for the native-speaker
+review are in `docs/I18N-GLOSSARY.md` under Phase 4b–4f.

@@ -19,7 +19,10 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | TA | टीए | Travel allowance |
 | DA | डीए | Dearness allowance |
 | NDA | एनडीए | Night duty allowance |
+| MACP | एमएसीपी | Modified Assured Career Progression |
 | HRMS | एचआरएमएस | |
+| CO7 | सीओ7 | The bill form number on the claim bill field; kept as the form's name |
+| UTR | यूटीआर | Unique transaction reference of a payment |
 | HR | एचआर | |
 
 ## Terms
@@ -124,3 +127,32 @@ Please check these Hindi choices:
 - Summary card: "{n} एंट्री" for "records" (matches the timeline's एंट्री), "{n} रेस्ट डे पर काम", "{avg} नाइट ड्यूटी/माह", "सबसे ज्यादा ट्रैवल: {place} ({n}×)", "सारांश की अवधि" (the tab list's accessible name).
 - Month and weekday abbreviations come from ICU (नव॰, दिस॰, अक्टू॰); confirm they read well.
 - New glossary term: Daily allowance → डेली अलाउंस.
+
+### Phase 4b–4f (add flows, records, claims, reports, account screens)
+
+Please check these Hindi choices:
+- New glossary terms: MACP → एमएसीपी, CO7 → सीओ7, UTR → यूटीआर. "7th CPC" is written "7वाँ वेतन आयोग" (CPC is not
+  transliterated). "Dearness allowance" → डियरनेस अलाउंस; "Advanced" → एडवांस्ड; "Auto" → ऑटो.
+- Forms: "टिप्पणी" (Remarks), "सेव हो रहा है…" / "दर्ज हो रहा है…" (Saving / Recording), "हो गया" (Done),
+  "(आवश्यक)" for the screen-reader "(required)".
+- Add CR: "रोस्टर वाला रेस्ट डे", "पूरा दिन (1 सीआर)" / "आधा दिन (0.5 सीआर)", and the two links "सेटिंग्स में उसे अपडेट करें" /
+  "उसे अपने होलिडे कैलेंडर में जोड़ें" (the glossary test needs the होलिडे कैलेंडर wording near it).
+- Timeline and filters: "सभी प्रकार", "बाकी" (Pending), "{total} में से {shown} एंट्री दिख रही हैं", "पुरानी एंट्री दिखाएँ".
+- Entry detail: "मुख्यालय से रवाना" (Left HQ), "मकसद" (Purpose), "रात के घंटे", "भुगतान वाला वेटेज", "बैलेंस पर असर",
+  "जुड़ी एंट्री" (Related), "{name} में मासिक बिल बना".
+- Edit notes: “एंट्री एडिट की गई” (the history label, matching `event.voided.edited`), and the sentence about a CR used by a leave.
+- Claims: "आपको मिलना बाकी" (Due to you), "सब निपट गया" (All settled), "कम मिले" (Short by), "कम भुगतान हुआ", "आखिरी स्टेप पलटें",
+  "एंट्री दर्ज हुईं" (first step), "बिल / सीओ7 नंबर".
+- Reports: "{month} की तुलना में {amount}", "ली गई लीव", "कमाए" / "इस्तेमाल" for CR earned / used, "आंशिक इस्तेमाल",
+  "आज का बैलेंस", "सीआर कमाए {amount}".
+- Account: "होलिडे कैलेंडर" (title) vs "छुट्टी" (body), "सब अप्लाई किए हुए मार्क करें", onboarding "चरण {step}/3",
+  "लीव अपने-आप क्रेडिट करें", "सेटअप पूरा करें". Offline page: "आप ऑफलाइन हैं".
+- Calendar weekday initials come from ICU (र, सो, मं, बु, गु, शु, श); confirm they read well.
+- Added after the council check: "ड्यूटी की रातें" and "भुगतान वाला वेटेज"; "एचआरएमएस में आगे करना बाकी";
+  "{month} की तुलना में {amount}"; "सब भुगतान हो गया"; "अभी बिल नहीं बना {amount}" (alternative: "{amount} का बिल अभी नहीं बना");
+  "सीआर कमाए {amount}" / "कमाए"; "{name} में मासिक बिल बना।"; "छुट्टी — {name} — सीआर के योग्य।";
+  "इस महीने {count} · एंट्री गिनी जाती हैं"; the long travel rule "प्रति कैलेंडर दिन: 6 घं. तक बाहर = 30% …";
+  "डियरनेस अलाउंस (%)", "पे लेवल (7वाँ वेतन आयोग)"; "मकसद" (alternative: उद्देश्य); the sentence about a CR used by a leave
+  ("…जब तक नई तारीख और दिन उसे कवर करते हैं, यह उसी लीव के साथ रहेगा।").
+- Wording the council changed to follow this glossary: "Insights" is आँकड़े, "Manage Leaves" is लीव प्रबंधन, and no nuqta anywhere.
+  "होलिडे कैलेंडर" (title) still sits next to "छुट्टी" in body text: confirm that pairing.
