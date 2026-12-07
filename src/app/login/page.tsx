@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-server";
 import { LoginPanel } from "@/components/auth/login-panel";
 import { loginErrorMessage } from "@/lib/login-errors";
+import { isDevLoginEnabled } from "@/lib/dev-login";
 
 export const metadata = { title: "Sign in" };
 
@@ -21,6 +22,7 @@ export default async function LoginPage({
     <LoginPanel
       error={loginErrorMessage(error)}
       signedOut={params.signedout === "1"}
+      devLogin={isDevLoginEnabled()}
     />
   );
 }

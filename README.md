@@ -37,6 +37,31 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000). Sign in with Google, complete onboarding, then land on the Home feed.
 
+### Skipping Google in development
+
+For local testing there is a dev sign-in that needs no Google setup: the login page shows a
+**Development only** box with **Dev user** and **Dev admin** buttons. They create (or reuse) a fixed
+account in your local database and start a real session, so everything after it behaves as for a real user.
+
+It is on only when all of these are true, and a production build can never satisfy the first:
+
+1. `NODE_ENV` is `development` (`bun run dev`; `build` and `start` are `production`);
+2. `DATABASE_URL` points at this machine (`localhost`, `127.0.0.1` or `::1`). A remote database never
+   gets throwaway accounts, so the Railway URL in `.env` will not enable it;
+3. `DEV_LOGIN` is not `0` (set `DEV_LOGIN=0` to turn it off).
+
+Put the local settings in `.env.local` (git-ignored; Next.js loads it over `.env`, and `db:push` /
+`db:migrate` follow the same order), so the deployed values in `.env` stay untouched:
+
+```bash
+DATABASE_URL="mysql://ewms:ewms@localhost:3306/ewms"   # the docker-compose database
+BETTER_AUTH_URL="http://localhost:3000"
+```
+
+Then `docker compose up -d`, `bun run db:push`, `bun run dev`. Don't expose a dev server to a network you
+don't trust: anyone who can reach it can use the buttons. The code is `src/lib/dev-login.ts` (the guard),
+`src/actions/dev-login.ts` and `src/lib/dev-auth.ts`.
+
 ### Environment variables
 
 The server must run in UTC (`TZ=UTC`, set by the `dev`/`start`/`test` scripts):

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Loader2, Moon, ShieldCheck, Train, Wallet } from "lucide-react";
 import { BrandDisclaimer, LogoTile } from "@/components/brand/logo";
+import { devSignIn } from "@/actions/dev-login";
 import { authClient } from "@/lib/auth-client";
 import {
   autoSignInAlreadyTried,
@@ -45,11 +46,14 @@ const FEATURES = [
 export function LoginPanel({
   error,
   signedOut,
+  devLogin = false,
 }: {
   /** Already-worded message for a failed or cancelled sign-in. */
   error: string | null;
   /** Arrived by signing out on purpose. */
   signedOut: boolean;
+  /** Local development only (see src/lib/dev-login.ts): offer to skip Google. */
+  devLogin?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -88,7 +92,7 @@ export function LoginPanel({
   // tab, and never after signing out on purpose or after an error.
   useEffect(() => {
     const remembered = readSignInHint();
-    if (remembered && !error && !signedOut && !autoSignInAlreadyTried()) {
+    if (remembered && !error && !signedOut && !devLogin && !autoSignInAlreadyTried()) {
       // Marked at once, not in the deferred call: React's dev double-run of effects
       // would otherwise start two sign-ins.
       markAutoSignInTried();
@@ -183,6 +187,32 @@ export function LoginPanel({
             >
               Use a different Google account
             </button>
+          )}
+
+          {devLogin && (
+            <div className="space-y-2 rounded-2xl border border-dashed border-amber-500/60 bg-amber-500/5 p-3">
+              <p className="text-center text-xs font-medium text-amber-700 dark:text-amber-400">
+                Development only: skip Google
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <form action={devSignIn.bind(null, "user")}>
+                  <button
+                    type="submit"
+                    className="h-11 w-full rounded-xl border border-border bg-card text-sm font-medium hover:bg-accent"
+                  >
+                    Dev user
+                  </button>
+                </form>
+                <form action={devSignIn.bind(null, "admin")}>
+                  <button
+                    type="submit"
+                    className="h-11 w-full rounded-xl border border-border bg-card text-sm font-medium hover:bg-accent"
+                  >
+                    Dev admin
+                  </button>
+                </form>
+              </div>
+            </div>
           )}
 
           <p className="flex items-start justify-center gap-1.5 pt-1 text-center text-xs text-muted-foreground">
