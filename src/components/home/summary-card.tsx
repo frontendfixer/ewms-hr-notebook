@@ -5,30 +5,34 @@ import Link from "next/link";
 import { Award, Moon, Palmtree, Train } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, trimNumber } from "@/lib/utils";
+import { monthLabel } from "@/lib/report-summary";
+import { useI18n } from "@/i18n/client";
+import type { PlainKey } from "@/i18n/translate";
 import type { InsightsData } from "@/lib/services/insight-service";
 
 const PERIODS = [
-  { id: "month", label: "This month" },
-  { id: "year", label: "This year" },
+  { id: "month", label: "summary.thisMonth" },
+  { id: "year", label: "summary.thisYear" },
 ] as const;
 type Period = (typeof PERIODS)[number]["id"];
 
 type Counts = { nightDuty: number; leave: number; travel: number; cr: number };
 
 const STATS = [
-  { key: "nightDuty", label: "Night duty", icon: Moon, domain: "NIGHT_DUTY" },
-  { key: "leave", label: "Leave", icon: Palmtree, domain: "LEAVE" },
-  { key: "travel", label: "Travel", icon: Train, domain: "TRAVEL" },
-  { key: "cr", label: "CR earned", icon: Award, domain: "CR" },
+  { key: "nightDuty", label: "event.nightDuty", icon: Moon, domain: "NIGHT_DUTY" },
+  { key: "leave", label: "domain.LEAVE", icon: Palmtree, domain: "LEAVE" },
+  { key: "travel", label: "event.travel", icon: Train, domain: "TRAVEL" },
+  { key: "cr", label: "summary.crEarned", icon: Award, domain: "CR" },
 ] as const satisfies ReadonlyArray<{
   key: keyof Counts;
-  label: string;
+  label: PlainKey;
   icon: typeof Moon;
   domain: keyof typeof DOMAIN_STYLES;
 }>;
 
 function StatGrid({ counts }: { counts: Counts }) {
+  const { t } = useI18n();
   return (
     <div className="grid grid-cols-4 gap-2">
       {STATS.map(({ key, label, icon: Icon, domain }) => {
@@ -46,7 +50,7 @@ function StatGrid({ counts }: { counts: Counts }) {
             <span className="mt-1 text-xl font-bold tabular-nums leading-none">
               {counts[key]}
             </span>
-            <span className={cn("mt-1 text-[10px] font-medium", styles.label)}>{label}</span>
+            <span className={cn("mt-1 text-[10px] font-medium", styles.label)}>{t(label)}</span>
           </div>
         );
       })}
@@ -55,6 +59,7 @@ function StatGrid({ counts }: { counts: Counts }) {
 }
 
 export function SummaryCard({ insights }: { insights: InsightsData }) {
+  const { t, locale } = useI18n();
   const [period, setPeriod] = useState<Period>("month");
   const baseId = useId();
   const { thisMonth, yearToDate } = insights;
@@ -92,7 +97,7 @@ export function SummaryCard({ insights }: { insights: InsightsData }) {
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <div
           role="tablist"
-          aria-label="Summary period"
+          aria-label={t("summary.periodLabel")}
           className="inline-flex rounded-lg bg-muted p-0.5"
         >
           {PERIODS.map(({ id, label }) => (
@@ -113,13 +118,14 @@ export function SummaryCard({ insights }: { insights: InsightsData }) {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
         <span className="text-xs text-muted-foreground">
-          {period === "month" ? `${insights.monthLabel} · ` : ""}
-          {total} record{total === 1 ? "" : "s"}
+          {period === "month"
+            ? t("summary.monthRecords", { month: monthLabel(insights.month, locale), count: total })
+            : t("summary.records", { count: total })}
         </span>
       </div>
 
@@ -134,16 +140,16 @@ export function SummaryCard({ insights }: { insights: InsightsData }) {
           <div className="flex items-center justify-between gap-3 text-xs">
             {thisMonth.pendingAmount > 0 ? (
               <span className={cn("font-medium", DOMAIN_STYLES.TRAVEL.label)}>
-                {formatCurrency(thisMonth.pendingAmount)} claims pending
+                {t("summary.claimsPending", { amount: formatCurrency(thisMonth.pendingAmount, locale) })}
               </span>
             ) : (
-              <span className="text-muted-foreground">No claims pending this month</span>
+              <span className="text-muted-foreground">{t("summary.noClaimsPending")}</span>
             )}
             <Link
               href="/timeline?filter=month"
               className="shrink-0 font-medium text-primary hover:underline"
             >
-              Timeline →
+              {t("summary.timelineLink")}
             </Link>
           </div>
         </div>
@@ -157,30 +163,22 @@ export function SummaryCard({ insights }: { insights: InsightsData }) {
           <StatGrid counts={yearCounts} />
           <div className="flex items-start justify-between gap-3 text-xs">
             <p className="min-w-0 text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {insights.restDaysWorkedThisYear}
-              </span>{" "}
-              rest days worked ·{" "}
-              <span className="font-medium text-foreground">
-                {insights.avgNightDutyPerMonth}
-              </span>{" "}
-              night duties/mo
-              {insights.mostVisited && (
-                <>
-                  {" "}
-                  · Top trip{" "}
-                  <span className="font-medium text-foreground">
-                    {insights.mostVisited}
-                  </span>{" "}
-                  ({insights.mostVisitedCount}×)
-                </>
-              )}
+              {[
+                t("summary.restDaysWorked", { count: insights.restDaysWorkedThisYear }),
+                t("summary.nightDutiesPerMonth", { avg: trimNumber(insights.avgNightDutyPerMonth) }),
+                // The place is the user's own text; the sentence around it is translated whole.
+                insights.mostVisited
+                  ? t("summary.topTrip", { place: insights.mostVisited, count: insights.mostVisitedCount })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <Link
               href="/reports/insights"
               className="shrink-0 font-medium text-primary hover:underline"
             >
-              Reports →
+              {t("summary.reportsLink")}
             </Link>
           </div>
         </div>

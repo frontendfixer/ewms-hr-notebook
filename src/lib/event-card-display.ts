@@ -1,6 +1,7 @@
 import type { EventDomain, LeaveType } from "@/generated/prisma/client";
 import type { I18n } from "@/i18n/translate";
 import { claimStatusLabel, domainLabel, isClaimStatus } from "@/lib/design-tokens";
+import { holidayName } from "@/lib/holiday-names";
 import { isLeaveType, leaveTypeFromTitle, leaveTypeHeadline } from "@/lib/leave-types";
 import { monthLabel } from "@/lib/report-summary";
 import { weekdayFromName, weekdayName } from "@/lib/rest-day";
@@ -96,17 +97,17 @@ function periodLabel(key: string, { t }: I18n): string {
 
 /**
  * What kind of day a CR was earned on. The stored label is English: a weekday ("Sunday"), "Rest day",
- * "Working day", or a holiday's own name, which stays as the user's holiday list spells it.
+ * "Working day", or a holiday's name (the national holidays are translated; a custom name stays as the user wrote it).
  */
 export function crDayLabel(label: string, { t, locale }: I18n, dayKind?: string): string {
   // A holiday keeps its own name even if that name is "Saturday" (newer entries say which kind of day).
-  if (dayKind === "HOLIDAY") return label;
+  if (dayKind === "HOLIDAY") return holidayName(label, t);
   const weekday = weekdayFromName(label);
   if (weekday != null) return weekdayName(weekday, locale);
   const key = label.trim().toLowerCase();
   if (key === "rest day") return t("cr.day.rest");
   if (key === "working day") return t("cr.day.working");
-  return label;
+  return holidayName(label, t);
 }
 
 const VOID_ACTIONS = { edited: "edited", deleted: "deleted", undone: "undone" } as const;

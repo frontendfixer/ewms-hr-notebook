@@ -351,7 +351,9 @@ describe("the stored dayLabel", () => {
       ).headline;
     expect(row("Sunday")).toBe("सीआर · रविवार");
     expect(row("Rest day")).toBe("सीआर · रेस्ट डे");
-    expect(row("Republic Day")).toBe("सीआर · Republic Day");
+    // The three national holidays the app adds are translated (Phase 4a); a custom holiday keeps its name.
+    expect(row("Republic Day")).toBe("सीआर · गणतंत्र दिवस");
+    expect(row("Diwali")).toBe("सीआर · Diwali");
   });
 });
 

@@ -137,7 +137,7 @@ Admins moderate accounts only. Besides account details they see usage counts: ho
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/api/health` | No | Health check (includes DB ping); also returns the app `version` and build `commit` |
-| `GET` | `/api/feed` | Yes | Home feed JSON (`feed`, `balances`) |
+| `GET` | `/api/feed` | Yes | Home feed JSON (`feed`, `balances`); item text (`title`, `body`, `action.label`) is in the signed-in user's language |
 | `GET` | `/api/export/monthly?kind=nda\|ta\|cr\|leave&month=YYYY-MM` | Yes | CSV statement for a month |
 | `*` | `/api/auth/[...all]` | — | Better Auth (sessions, OAuth) |
 

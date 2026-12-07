@@ -31,7 +31,10 @@ export type YearToDateStats = {
 };
 
 export type InsightsData = {
+  /** English month name and year; the Reports pages still show it as is (Phase 4e). New code uses `month`. */
   monthLabel: string;
+  /** The current month by number, so a screen can name it in the user's language. */
+  month: { year: number; month: number };
   thisMonth: MonthStats;
   /** CR earned on a weekly or rostered rest day (not a holiday) this year. */
   restDaysWorkedThisYear: number;
@@ -149,6 +152,7 @@ export const insightService = {
 
     return {
       monthLabel: format(now, "MMMM yyyy"),
+      month: { year: now.getFullYear(), month: now.getMonth() + 1 },
       thisMonth,
       restDaysWorkedThisYear: restDaysWorked,
       mostVisited: topDestination?.[0] ?? null,

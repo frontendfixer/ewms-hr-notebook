@@ -71,6 +71,7 @@ export const GLOSSARY: readonly { en: string; hi: string }[] = [
   { en: "Admin", hi: "एडमिन" },
   { en: "Pay", hi: "पे" },
   { en: "Allowance", hi: "अलाउंस" },
+  { en: "Daily allowance", hi: "डेली अलाउंस" },
   { en: "Credit", hi: "क्रेडिट" },
   { en: "Balance", hi: "बैलेंस" },
   { en: "Export", hi: "एक्सपोर्ट" },
