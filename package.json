@@ -12,7 +12,9 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "backfill:settlements": "bun run scripts/backfill-monthly-settlements.ts",
-    "test": "TZ=UTC vitest run"
+    "test": "TZ=UTC vitest run",
+    "prepare": "husky",
+    "commitlint": "commitlint"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -42,15 +44,22 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/git": "^11.0.1",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "^24",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
     "auth": "1.7.15",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.4",
+    "husky": "^9.1.7",
     "prisma": "^7.10.1",
+    "semantic-release": "^26.0.1",
     "serwist": "^9.6.0",
     "tailwindcss": "^4.3.4",
     "typescript": "^6.0.3",

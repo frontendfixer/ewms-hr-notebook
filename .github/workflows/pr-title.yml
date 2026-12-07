@@ -1,0 +1,25 @@
+name: PR title
+
+# PRs are squash-merged and the PR title becomes the commit on main, so the title is
+# what semantic-release reads to pick the next version. Same rules as the local
+# commit-msg hook (commitlint.config.mjs).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check the title is a Conventional Commit
+        env:
+          # Passed as an environment variable, never spliced into the script.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | bunx --no-install commitlint
