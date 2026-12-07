@@ -8,16 +8,17 @@ import { isEditableEventType } from "@/lib/edit-rules";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeleteEventButton } from "@/components/timeline/delete-event-button";
-import { Badge, claimStatusBadge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { LeaveHrmsButtons } from "@/components/leaves/leave-hrms-control";
 import {
   HRMS_PILL_TONES,
-  HRMS_STATUS_LABELS,
+  hrmsStatusLabel,
   hrmsStatusOf,
   type HrmsState,
 } from "@/lib/leave-hrms";
 import { formatCurrencyExact, formatDate, cn } from "@/lib/utils";
-import { DOMAIN_LABELS, LEDGER_ACCOUNT_LABELS } from "@/lib/design-tokens";
+import { claimStatusLabel, claimStatusVariant, domainLabel, ledgerAccountLabel } from "@/lib/design-tokens";
+import { getI18n } from "@/i18n/server";
 import { domainCardClass, domainLabelClass, eventKind } from "@/lib/domain-styles";
 import { WorkEventType } from "@/generated/prisma/client";
 import { ArrowLeft, Lock, Pencil } from "lucide-react";
@@ -77,6 +78,7 @@ export default async function EventDetailPage({
 }) {
   const userId = await requireUserId();
   const { eventId } = await params;
+  const { t, locale } = await getI18n();
 
   const event = await prisma.workEvent.findFirst({
     where: { id: eventId, userId, voidedAt: null },
@@ -160,19 +162,21 @@ export default async function EventDetailPage({
       </Link>
       <div className={cn("rounded-xl p-4", domainCardClass(kind))}>
         <p className={cn("text-sm font-medium", domainLabelClass(kind))}>
-          {DOMAIN_LABELS[kind]}
+          {domainLabel(kind, t)}
         </p>
         <h1 className="text-2xl font-bold">{event.title}</h1>
         <p className="text-sm text-muted-foreground">
-          {formatDate(event.occurredAt)}
+          {formatDate(event.occurredAt, locale)}
         </p>
         {isClaim && status && (
-          <div className="mt-2">{claimStatusBadge(status)}</div>
+          <div className="mt-2">
+            <Badge variant={claimStatusVariant(status)}>{claimStatusLabel(status, t)}</Badge>
+          </div>
         )}
         {isLeave && (
           <div className="mt-2">
             <Badge variant={HRMS_PILL_TONES[hrmsStatus]}>
-              {HRMS_STATUS_LABELS[hrmsStatus]}
+              {hrmsStatusLabel(hrmsStatus, t)}
             </Badge>
           </div>
         )}
@@ -246,7 +250,7 @@ export default async function EventDetailPage({
           <CardContent className="space-y-1 text-sm">
             {event.ledgerEntries.map((le) => (
               <p key={le.id}>
-                {LEDGER_ACCOUNT_LABELS[le.account] ?? le.account}:{" "}
+                {ledgerAccountLabel(le.account, t)}:{" "}
                 {Number(le.amount) > 0 ? "+" : ""}
                 {Number(le.amount)} day{Math.abs(Number(le.amount)) === 1 ? "" : "s"}
                 {le.expiresAt && ` (valid till ${formatDate(le.expiresAt)})`}

@@ -1,4 +1,5 @@
 import type { EventDomain } from "@/generated/prisma/client";
+import type { Translator } from "@/i18n/translate";
 
 export const STATUS_COLORS = {
   success: "text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950 dark:border-emerald-800",
@@ -10,14 +11,9 @@ export const STATUS_COLORS = {
 
 export type EventKind = EventDomain | "CR_LEAVE";
 
-export const DOMAIN_LABELS: Record<EventKind, string> = {
-  CR: "CR",
-  LEAVE: "Leave",
-  CR_LEAVE: "CR leave",
-  NIGHT_DUTY: "Night Duty",
-  TRAVEL: "Travel",
-  META: "Other",
-};
+export function domainLabel(kind: EventKind, t: Translator): string {
+  return t(`domain.${kind}`);
+}
 
 /** Shared domain palette — card, icon, chips, calendar dots, report bars. */
 export const DOMAIN_STYLES: Record<
@@ -132,31 +128,38 @@ export const SETTING_KEYS = {
   REST_WEEKDAY: "restWeekday",
 } as const;
 
-export const LEDGER_ACCOUNT_LABELS: Record<string, string> = {
-  CR_CREDIT: "CR",
-  LEAVE_CL: "Casual leave",
-  LEAVE_LAP: "LAP",
-  LEAVE_LHAP: "LHAP",
-  LEAVE_COMMUTED: "Commuted leave",
-  LEAVE_SPECIAL_CL: "Special CL",
-};
+const LEDGER_ACCOUNTS = [
+  "CR_CREDIT",
+  "LEAVE_CL",
+  "LEAVE_LAP",
+  "LEAVE_LHAP",
+  "LEAVE_COMMUTED",
+  "LEAVE_SPECIAL_CL",
+] as const;
+type LedgerAccountName = (typeof LEDGER_ACCOUNTS)[number];
+
+const isLedgerAccount = (value: string): value is LedgerAccountName =>
+  (LEDGER_ACCOUNTS as readonly string[]).includes(value);
+
+/** An account with no label shows its raw name rather than nothing. */
+export function ledgerAccountLabel(account: string, t: Translator): string {
+  return isLedgerAccount(account) ? t(`ledger.account.${account}`) : account;
+}
+
+const CLAIM_STATUSES = ["DRAFT", "BILL_SUBMITTED", "PASSED", "PAID", "VOIDED"] as const;
+type ClaimStatusName = (typeof CLAIM_STATUSES)[number];
+
+export const isClaimStatus = (value: string): value is ClaimStatusName =>
+  (CLAIM_STATUSES as readonly string[]).includes(value);
 
 /** Pill text is shorter than the full label: lists have little room beside the amount. */
-export const CLAIM_PILL_LABELS: Record<string, string> = {
-  DRAFT: "Unbilled",
-  BILL_SUBMITTED: "Billed",
-  PASSED: "Passed",
-  PAID: "Paid",
-  VOIDED: "Voided",
-};
+export function claimPillLabel(status: string, t: Translator): string {
+  return isClaimStatus(status) ? t(`claim.pill.${status}`) : status;
+}
 
-export const CLAIM_STATUS_LABELS: Record<string, string> = {
-  DRAFT: "Not yet billed",
-  BILL_SUBMITTED: "Bill Submitted",
-  PASSED: "Passed",
-  PAID: "Paid",
-  VOIDED: "Voided",
-};
+export function claimStatusLabel(status: string, t: Translator): string {
+  return isClaimStatus(status) ? t(`claim.status.${status}`) : status;
+}
 
 /** Badge colour for a claim status; shared by the badge and timeline rows. */
 export function claimStatusVariant(status: string): keyof typeof STATUS_COLORS {

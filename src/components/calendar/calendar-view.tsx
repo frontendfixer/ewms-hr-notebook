@@ -14,7 +14,8 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { DOMAIN_LABELS, type EventKind } from "@/lib/design-tokens";
+import { domainLabel, type EventKind } from "@/lib/design-tokens";
+import { useT } from "@/i18n/client";
 import { domainCardClass, domainDotClass, domainLabelClass } from "@/lib/domain-styles";
 import { EVENT_ICONS } from "@/components/event-icons";
 import Link from "next/link";
@@ -31,6 +32,7 @@ export function CalendarView({
 }: {
   eventsByDate: Record<string, DayEvent[]>;
 }) {
+  const t = useT();
   const [month, setMonth] = useState(new Date());
   const [selected, setSelected] = useState<Date | null>(null);
 
@@ -88,7 +90,7 @@ export function CalendarView({
             <button
               key={key}
               type="button"
-              aria-label={[format(day, "d MMMM yyyy"), ...kinds.map((kind) => DOMAIN_LABELS[kind])].join(", ")}
+              aria-label={[format(day, "d MMMM yyyy"), ...kinds.map((kind) => domainLabel(kind, t))].join(", ")}
               onClick={() => setSelected(day)}
               className={`flex min-h-[48px] flex-col items-center rounded-xl border p-1 text-sm transition-colors ${
                 selected && isSameDay(day, selected)
@@ -131,7 +133,7 @@ export function CalendarView({
                       >
                         <span className={cn("inline-flex items-center gap-1 text-xs font-medium", domainLabelClass(e.kind))}>
                           <Icon className="size-3.5" aria-hidden />
-                          {DOMAIN_LABELS[e.kind]}
+                          {domainLabel(e.kind, t)}
                         </span>
                         <p className="font-medium">{e.title}</p>
                       </Link>

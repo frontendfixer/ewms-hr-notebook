@@ -13,6 +13,7 @@ import {
 } from "@/lib/claim-summary";
 import { currentReportMonth, monthLabel } from "@/lib/report-summary";
 import { cn, formatCurrencyExact } from "@/lib/utils";
+import { getI18n } from "@/i18n/server";
 
 const FILTERS: { key: ClaimsFilter; label: string }[] = [
   { key: "open", label: "Open" },
@@ -32,6 +33,7 @@ export default async function ClaimsPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const userId = await requireUserId();
+  const { locale } = await getI18n();
   const filter = parseClaimsFilter((await searchParams).view);
   const views = await monthlyClaimService.listSettlementViews(userId);
 
@@ -78,9 +80,9 @@ export default async function ClaimsPage({
         <p className="px-2 py-10 text-center text-sm text-muted-foreground">{EMPTY[filter]}</p>
       ) : (
         groups.map((g) => (
-          <section key={`${g.year}-${g.month}`} aria-label={monthLabel(g)}>
+          <section key={`${g.year}-${g.month}`} aria-label={monthLabel(g, locale)}>
             <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-              <h2 className="text-xs font-semibold text-muted-foreground">{monthLabel(g)}</h2>
+              <h2 className="text-xs font-semibold text-muted-foreground">{monthLabel(g, locale)}</h2>
               {/* Due first: it is the figure that matters, and wrapping beats clipping money. */}
               <p className="text-xs tabular-nums text-muted-foreground">
                 {g.outstanding > 0 && (

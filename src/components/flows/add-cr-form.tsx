@@ -10,7 +10,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { formatLocalDateValue, parseLocalDateValue } from "@/lib/date-values";
 import { recordHolidayWork } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
-import { WEEKDAY_NAMES } from "@/lib/rest-day";
+import { weekdayName } from "@/lib/rest-day";
 
 type AddCrFormProps = {
   /** `yyyy-MM-dd` → holiday name */
@@ -44,7 +44,7 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
     : parsed.getDay() === restWeekday
       ? restWeekday === 0
         ? "Sunday"
-        : `Weekly rest day (${WEEKDAY_NAMES[restWeekday]})`
+        : `Weekly rest day (${weekdayName(restWeekday, "en")})`
       : holidays[workDate]
         ? `Holiday — ${holidays[workDate]}`
         : null;
@@ -55,7 +55,7 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
         <CardTitle>{edit ? "Edit CR" : "Add CR"}</CardTitle>
         <p className="text-sm text-muted-foreground">
           Record any day you worked to earn compensatory rest: your weekly
-          rest day ({WEEKDAY_NAMES[restWeekday]}), a holiday, a rostered rest
+          rest day ({weekdayName(restWeekday, "en")}), a holiday, a rostered rest
           day or an ordinary working day.
         </p>
       </CardHeader>

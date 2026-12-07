@@ -16,7 +16,8 @@ import {
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
+import { claimStatusLabel } from "@/lib/design-tokens";
+import { tEnglish } from "@/i18n/english";
 import { startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddCrForm } from "@/components/flows/add-cr-form";
@@ -219,7 +220,7 @@ export default async function EditEventPage({
   // Edits go through even when money is billed or CR is spent; say what they touch.
   const notes: string[] = [];
   if (target.claimStatus && target.claimStatus !== "DRAFT") {
-    const label = CLAIM_STATUS_LABELS[target.claimStatus] ?? target.claimStatus;
+    const label = claimStatusLabel(target.claimStatus, tEnglish);
     notes.push(
       `This entry is in a monthly bill marked "${label}". Saving changes the bill's total.` +
         (target.claimStatus === "PAID"

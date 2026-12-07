@@ -6,10 +6,12 @@ import { Label, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { updateRestDay } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
-import { WEEKDAY_NAMES } from "@/lib/rest-day";
+import { weekdayNames } from "@/lib/rest-day";
+import { useLocale } from "@/i18n/client";
 
 export function RestDayForm({ restWeekday }: { restWeekday: number }) {
   const router = useRouter();
+  const locale = useLocale();
   return (
     <Card>
       <CardHeader>
@@ -25,7 +27,7 @@ export function RestDayForm({ restWeekday }: { restWeekday: number }) {
           <div>
             <Label htmlFor="restWeekday">Rest day</Label>
             <Select id="restWeekday" name="restWeekday" defaultValue={String(restWeekday)}>
-              {WEEKDAY_NAMES.map((name, i) => (
+              {weekdayNames(locale).map((name, i) => (
                 <option key={name} value={i}>
                   {name}
                 </option>

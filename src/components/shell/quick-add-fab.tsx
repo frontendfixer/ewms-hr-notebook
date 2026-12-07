@@ -14,13 +14,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
 import { useT } from "@/i18n/client";
-import type { MessageKey } from "@/i18n/translate";
+import type { PlainKey } from "@/i18n/translate";
 import type { EventDomain } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";
 
 const quickActions: Array<{
   href: string;
-  labelKey: MessageKey;
+  labelKey: PlainKey;
   icon: typeof Palmtree;
   domain?: EventDomain;
 }> = [

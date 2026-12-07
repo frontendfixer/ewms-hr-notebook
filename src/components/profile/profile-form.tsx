@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { updateProfile } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
-import { WEEKDAY_NAMES } from "@/lib/rest-day";
+import { weekdayNames } from "@/lib/rest-day";
+import { useLocale } from "@/i18n/client";
 
 type ProfileFormProps = {
   name: string;
@@ -23,6 +24,7 @@ export function ProfileForm({
   restWeekday,
 }: ProfileFormProps) {
   const router = useRouter();
+  const locale = useLocale();
   const [pending, startTransition] = useTransition();
 
   return (
@@ -63,7 +65,7 @@ export function ProfileForm({
           name="restWeekday"
           defaultValue={String(restWeekday)}
         >
-          {WEEKDAY_NAMES.map((dayName, i) => (
+          {weekdayNames(locale).map((dayName, i) => (
             <option key={dayName} value={i}>
               {dayName}
             </option>

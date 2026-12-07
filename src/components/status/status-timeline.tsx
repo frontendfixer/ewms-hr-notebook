@@ -1,6 +1,8 @@
 "use client";
 
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
+import { claimStatusLabel } from "@/lib/design-tokens";
+import { useT } from "@/i18n/client";
+import type { Translator } from "@/i18n/translate";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -32,9 +34,12 @@ const STEP_LABELS: Partial<Record<ClaimStatus, string>> = {
   DRAFT: "Entries recorded",
 };
 
-function stepLabel(step: ClaimStatus) {
-  return STEP_LABELS[step] ?? CLAIM_STATUS_LABELS[step];
+function stepLabel(step: ClaimStatus, t: Translator) {
+  return STEP_LABELS[step] ?? claimStatusLabel(step, t);
 }
+
+/** The steps a person can mark; the first step ("entries recorded") is never marked. */
+type StepAction = "BILL_SUBMITTED" | "PASSED" | "PAID";
 
 export type StepDetail = { date?: string; note?: string };
 
@@ -53,6 +58,7 @@ export function StatusTimeline({
   stepDetails?: Partial<Record<ClaimStatus, StepDetail>>;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const currentIdx = steps.indexOf(currentStatus);
   const today = formatLocalDateValue(new Date());
@@ -101,7 +107,7 @@ export function StatusTimeline({
                   done ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {stepLabel(step)}
+                {stepLabel(step, t)}
               </p>
               {done && detail && (detail.date || detail.note) && (
                 <p className="text-xs text-muted-foreground">
@@ -118,7 +124,7 @@ export function StatusTimeline({
                   className="mt-2 space-y-2 rounded-xl border border-border p-3"
                   action={async (fd) => {
                     const result = await transitionClaimStatus(fd);
-                    if (toastResult(result, `Marked as ${CLAIM_STATUS_LABELS[step]}`)) {
+                    if (toastResult(result, t(`claim.action.marked.${step as StepAction}`))) {
                       router.refresh();
                     }
                   }}
@@ -161,7 +167,7 @@ export function StatusTimeline({
                     </>
                   )}
                   <SubmitButton size="sm" disabled={pending} className="h-10 w-full sm:w-auto">
-                    Mark {CLAIM_STATUS_LABELS[step]}
+                    {t(`claim.action.mark.${step as StepAction}`)}
                   </SubmitButton>
                 </form>
               )}

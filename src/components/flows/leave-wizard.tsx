@@ -8,11 +8,13 @@ import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { recordLeave } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { useMemo, useState } from "react";
+import { useT } from "@/i18n/client";
+import { domainLabel } from "@/lib/design-tokens";
 import type { LeaveType } from "@/generated/prisma/client";
 import {
   BALANCE_DEDUCTING_LEAVE_TYPES,
-  LEAVE_TYPE_LABELS,
-  LEAVE_TYPE_SHORT_LABELS,
+  leaveTypeLabel,
+  leaveTypeShortLabel,
   LEAVE_TYPES_FORM,
 } from "@/lib/leave-types";
 import {
@@ -69,6 +71,7 @@ export function LeaveWizard({
     crCreditEventIds: string[];
   };
 }) {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const initialSelection: LeaveSelection =
@@ -177,7 +180,7 @@ export function LeaveWizard({
               </option>
               {LEAVE_TYPES_FORM.map((type) => (
                 <option key={type} value={type}>
-                  {LEAVE_TYPE_LABELS[type]}
+                  {leaveTypeLabel(type, t)}
                   {selectedBalance(type)}
                 </option>
               ))}
@@ -242,8 +245,10 @@ export function LeaveWizard({
                 <>
                   <p className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="font-medium">
-                      {count.days} day{count.days === 1 ? "" : "s"} of{" "}
-                      {usesCr ? "CR" : LEAVE_TYPE_SHORT_LABELS[selection as LeaveType]}
+                      {t("leave.daysOf", {
+                        count: count.days,
+                        type: usesCr ? domainLabel("CR", t) : leaveTypeShortLabel(selection as LeaveType, t),
+                      })}
                     </span>
                     {available != null && (
                       <span className="text-xs text-muted-foreground">

@@ -41,8 +41,9 @@ import { claimStatusService } from "@/lib/services/claim-status-service";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { monthlyClaimService, replacedClaimOf } from "@/lib/services/monthly-claim-service";
-import { isBalanceDeductingLeaveType, LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
+import { isBalanceDeductingLeaveType, leaveTypeShortLabel } from "@/lib/leave-types";
+import { tEnglish } from "@/i18n/english";
+import { claimStatusLabel } from "@/lib/design-tokens";
 import { crEditConflict, editLockReason } from "@/lib/edit-rules";
 import {
   carryHrmsOver,
@@ -117,15 +118,19 @@ async function crDayKind(
 
 type Tx = Prisma.TransactionClient;
 
+type VoidAction = "edited" | "deleted";
+const VOID_TITLE_PREFIX: Record<VoidAction, string> = { edited: "Edited", deleted: "Deleted" };
+
 /**
  * Void an event and its children, posting reversing ledger entries. Each void
- * is recorded as an EVENT_VOIDED event titled "<titlePrefix>: <title>".
+ * is recorded as an EVENT_VOIDED event titled "<Edited|Deleted>: <title>" (English, stored), with the
+ * neutral `action` in its payload so screens never need the title to say what happened.
  */
 async function voidTree(
   tx: Tx,
   userId: string,
   eventId: string,
-  titlePrefix: string,
+  action: VoidAction,
   reason?: string,
 ): Promise<void> {
   const event = await tx.workEvent.findFirst({
@@ -140,7 +145,7 @@ async function voidTree(
   });
 
   for (const child of children) {
-    await voidTree(tx, userId, child.id, titlePrefix, reason);
+    await voidTree(tx, userId, child.id, action, reason);
   }
 
   const voidEv = await tx.workEvent.create({
@@ -149,10 +154,10 @@ async function voidTree(
       eventType: WorkEventType.EVENT_VOIDED,
       domain: EventDomain.META,
       occurredAt: new Date(),
-      title: `${titlePrefix}: ${event.title}`,
+      title: `${VOID_TITLE_PREFIX[action]}: ${event.title}`,
       parentEventId: event.id,
       remarks: reason,
-      payload: { voidedEventId: event.id },
+      payload: { voidedEventId: event.id, action },
     },
   });
 
@@ -193,7 +198,6 @@ async function findCrUsage(userId: string, creditIds: string[]) {
   return (await findCrConsumptions(userId, creditIds))[0] ?? null;
 }
 
-const EDIT_TITLE_PREFIX = "Edited";
 const EDIT_REASON = "Edited by user";
 
 type LeavePayload = {
@@ -343,7 +347,7 @@ export const eventService = {
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const hw = await tx.workEvent.create({
         data: {
@@ -372,7 +376,7 @@ export const eventService = {
           title: `+${amount} CR earned (expires ${formatDate(expiresAt)})`,
           correlationId,
           parentEventId: hw.id,
-          payload: { amount, expiresAt: expiresAt.toISOString(), dayLabel: day.label },
+          payload: { amount, expiresAt: expiresAt.toISOString(), dayLabel: day.label, dayKind: day.kind },
         },
       });
 
@@ -519,7 +523,7 @@ export const eventService = {
       const available = balances[account] ?? 0;
       if (available < days) {
         throw new Error(
-          `Not enough ${LEAVE_TYPE_SHORT_LABELS[input.leaveType]}: ${available} day(s) available, ${days} needed`,
+          `Not enough ${leaveTypeShortLabel(input.leaveType, tEnglish)}: ${available} day(s) available, ${days} needed`,
         );
       }
     }
@@ -545,12 +549,12 @@ export const eventService = {
           : "";
     const leaveTitle = input.usesCr
       ? `CR leave — ${rangeLabel}${halfLabel}`
-      : `${LEAVE_TYPE_SHORT_LABELS[input.leaveType]} leave — ${rangeLabel}${halfLabel}`;
+      : `${leaveTypeShortLabel(input.leaveType, tEnglish)} leave — ${rangeLabel}${halfLabel}`;
 
     return prisma.$transaction(async (tx) => {
       // Void first so CR the old leave used is free again for the allocation.
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       let allocations: { creditEventId: string; amount: number }[] = [];
       if (input.usesCr) {
@@ -815,7 +819,7 @@ export const eventService = {
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const created = [];
       for (const dutyDate of dates) {
@@ -924,7 +928,7 @@ export const eventService = {
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const event = await tx.workEvent.create({
         data: {
@@ -982,7 +986,7 @@ export const eventService = {
     const next = claimStatusService.getNextStatus(current);
     if (next !== input.toStatus) {
       throw new Error(
-        `Can't move from "${CLAIM_STATUS_LABELS[current]}" to "${CLAIM_STATUS_LABELS[input.toStatus]}"`,
+        `Can't move from "${claimStatusLabel(current, tEnglish)}" to "${claimStatusLabel(input.toStatus, tEnglish)}"`,
       );
     }
 
@@ -1081,7 +1085,7 @@ export const eventService = {
           occurredAt: new Date(),
           title: `Undone: ${last.title}`,
           parentEventId: last.id,
-          payload: { voidedEventId: last.id },
+          payload: { voidedEventId: last.id, action: "undone" },
         },
       });
       await tx.workEvent.update({
@@ -1145,7 +1149,7 @@ export const eventService = {
     }
 
     return prisma.$transaction(
-      (tx) => voidTree(tx, userId, targetId, "Deleted", reason),
+      (tx) => voidTree(tx, userId, targetId, "deleted", reason),
       INTERACTIVE_TX_OPTIONS,
     );
   },

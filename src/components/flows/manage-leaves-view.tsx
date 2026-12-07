@@ -13,11 +13,12 @@ import {
   MarkAllAppliedButton,
 } from "@/components/leaves/leave-hrms-control";
 import {
-  HRMS_PILL_LABELS,
+  hrmsPillLabel,
   HRMS_PILL_TONES,
   type HrmsStatus,
 } from "@/lib/leave-hrms";
 import { formatDate } from "@/lib/utils";
+import { useI18n } from "@/i18n/client";
 import { Award, ChevronRight, Palmtree, Plus } from "lucide-react";
 
 type ManageLeavesViewProps = {
@@ -36,6 +37,7 @@ type ManageLeavesViewProps = {
 
 export function ManageLeavesView({ balances, crCredits, hrmsLeaves }: ManageLeavesViewProps) {
   const router = useRouter();
+  const { t } = useI18n();
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-6">
@@ -128,7 +130,7 @@ export function ManageLeavesView({ balances, crCredits, hrmsLeaves }: ManageLeav
                   <Link href={`/timeline/${l.id}`} className="min-w-0 text-sm font-medium hover:underline">
                     <span className="block truncate">{l.title}</span>
                     <Badge variant={HRMS_PILL_TONES[l.status]} className="mt-1">
-                      {HRMS_PILL_LABELS[l.status]}
+                      {hrmsPillLabel(l.status, t)}
                     </Badge>
                   </Link>
                   <LeaveHrmsButtons eventId={l.id} status={l.status} size="sm" />
@@ -229,11 +231,11 @@ export function ManageLeavesView({ balances, crCredits, hrmsLeaves }: ManageLeav
                     {Math.round(c.balance * 100) / 100} day
                     {c.balance === 1 ? "" : "s"}
                     {c.earnedAt && (
-                      <span className="text-muted-foreground"> · earned {formatDate(c.earnedAt)}</span>
+                      <span className="text-muted-foreground"> · earned {formatDate(c.earnedAt, "en")}</span>
                     )}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {c.expiresAt ? `expires ${formatDate(c.expiresAt)}` : "no expiry"}
+                    {c.expiresAt ? `expires ${formatDate(c.expiresAt, "en")}` : "no expiry"}
                   </span>
                 </li>
               ))}

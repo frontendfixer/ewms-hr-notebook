@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, negotiateLocale, type Locale } from "@/i18n/config";
-import { createTranslator, type Messages, type Translator } from "@/i18n/translate";
+import { createI18n, type I18n, type Messages, type Translator } from "@/i18n/translate";
 
 const loaders: Record<Locale, () => Promise<Messages>> = {
   en: () => import("@/i18n/messages/en").then((m) => m.en),
@@ -19,8 +19,11 @@ export const getLocale = cache(async (): Promise<Locale> => {
   return negotiateLocale((await headers()).get("accept-language")) ?? DEFAULT_LOCALE;
 });
 
-/** Translator for server components and actions: `const t = await getT()`. */
-export const getT = cache(async (): Promise<Translator> => {
+/** Translator and locale for server components and actions: `const { t, locale } = await getI18n()`. */
+export const getI18n = cache(async (): Promise<I18n> => {
   const locale = await getLocale();
-  return createTranslator(locale, await loadMessages(locale));
+  return createI18n(locale, await loadMessages(locale));
 });
+
+/** Translator for server components and actions: `const t = await getT()`. */
+export const getT = async (): Promise<Translator> => (await getI18n()).t;

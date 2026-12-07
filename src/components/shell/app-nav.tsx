@@ -17,12 +17,12 @@ import {
 import { Logo } from "@/components/brand/logo";
 import { UserAvatar } from "@/components/user-avatar";
 import { useT } from "@/i18n/client";
-import type { MessageKey } from "@/i18n/translate";
+import type { PlainKey } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { isActive, isMoreActive } from "@/lib/nav-routes";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
-type NavDef = { href: string; labelKey: MessageKey; icon: LucideIcon };
+type NavDef = { href: string; labelKey: PlainKey; icon: LucideIcon };
 
 const mainNav: NavDef[] = [
   { href: "/home", labelKey: "nav.home", icon: Home },

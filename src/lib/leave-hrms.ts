@@ -8,6 +8,8 @@
 // The state lives in the leave's payload as `hrms`; a leave with none (every
 // leave recorded before this existed) is "not applied".
 
+import type { Translator } from "@/i18n/translate";
+
 export const HRMS_STATUSES = ["NOT_APPLIED", "APPLIED", "PASSED"] as const;
 export type HrmsStatus = (typeof HRMS_STATUSES)[number];
 
@@ -29,18 +31,14 @@ export function hrmsStatusOf(payload: unknown): HrmsStatus {
   return status === "APPLIED" || status === "PASSED" ? status : "NOT_APPLIED";
 }
 
-export const HRMS_STATUS_LABELS: Record<HrmsStatus, string> = {
-  NOT_APPLIED: "Not applied in HRMS",
-  APPLIED: "Applied in HRMS",
-  PASSED: "Passed in HRMS",
-};
+export function hrmsStatusLabel(status: HrmsStatus, t: Translator): string {
+  return t(`hrms.status.${status}`);
+}
 
 /** Short labels for pills on a timeline row. */
-export const HRMS_PILL_LABELS: Record<HrmsStatus, string> = {
-  NOT_APPLIED: "Not applied",
-  APPLIED: "Applied",
-  PASSED: "Passed",
-};
+export function hrmsPillLabel(status: HrmsStatus, t: Translator): string {
+  return t(`hrms.pill.${status}`);
+}
 
 export const HRMS_PILL_TONES: Record<HrmsStatus, "warning" | "info" | "success"> = {
   NOT_APPLIED: "warning",
@@ -51,9 +49,10 @@ export const HRMS_PILL_TONES: Record<HrmsStatus, "warning" | "info" | "success">
 /** The step after this one, with the wording of the button that takes it. */
 export function nextHrmsStep(
   status: HrmsStatus,
+  t: Translator,
 ): { to: HrmsStatus; label: string } | null {
-  if (status === "NOT_APPLIED") return { to: "APPLIED", label: "Mark applied" };
-  if (status === "APPLIED") return { to: "PASSED", label: "Mark passed" };
+  if (status === "NOT_APPLIED") return { to: "APPLIED", label: t("hrms.next.APPLIED") };
+  if (status === "APPLIED") return { to: "PASSED", label: t("hrms.next.PASSED") };
   return null;
 }
 

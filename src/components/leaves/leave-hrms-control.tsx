@@ -7,21 +7,23 @@ import { markLeavesApplied, setLeaveHrmsStatus } from "@/actions/events";
 import { Button } from "@/components/ui/button";
 import { toastResult } from "@/lib/action-toast";
 import {
-  HRMS_STATUS_LABELS,
+  hrmsStatusLabel,
   nextHrmsStep,
   previousHrmsStatus,
   type HrmsStatus,
 } from "@/lib/leave-hrms";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** Moves a leave one step along in HRMS (or back, to undo a slip) and refreshes the page. */
 function useHrmsStep(eventId: string, from: HrmsStatus) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const move = (to: HrmsStatus) =>
     startTransition(async () => {
       const result = await setLeaveHrmsStatus(eventId, to, from);
-      if (toastResult(result, HRMS_STATUS_LABELS[to])) router.refresh();
+      if (toastResult(result, hrmsStatusLabel(to, t))) router.refresh();
     });
   return { pending, move };
 }
@@ -34,8 +36,9 @@ export function LeaveHrmsMenuItems({
   eventId: string;
   status: HrmsStatus;
 }) {
+  const t = useT();
   const { pending, move } = useHrmsStep(eventId, status);
-  const next = nextHrmsStep(status);
+  const next = nextHrmsStep(status, t);
   const previous = previousHrmsStatus(status);
   const item =
     "flex min-h-11 w-full items-center gap-2.5 px-3.5 text-sm transition-colors hover:bg-accent disabled:opacity-50";
@@ -72,8 +75,9 @@ export function LeaveHrmsButtons({
   status: HrmsStatus;
   size?: "default" | "sm";
 }) {
+  const t = useT();
   const { pending, move } = useHrmsStep(eventId, status);
-  const next = nextHrmsStep(status);
+  const next = nextHrmsStep(status, t);
   const previous = previousHrmsStatus(status);
   return (
     <div className="flex flex-wrap items-center gap-2">

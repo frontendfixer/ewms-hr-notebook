@@ -13,13 +13,14 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { CLAIM_STATUS_LABELS, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { claimStatusLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { getI18n } from "@/i18n/server";
 import type { EventDomain } from "@/generated/prisma/client";
 import type { CrRow, LeaveRow, NdaRow, SettlementInfo, TaRow } from "@/lib/services/report-service";
 import {
   barPercents,
   monthDelta,
-  monthLabel,
+  monthInitial,
   rollUpClaims,
   sharePercent,
   shortMonthLabel,
@@ -223,7 +224,8 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   LEAVE: Palmtree,
 };
 
-function SettlementFooter({ info }: { info: SettlementInfo }) {
+async function SettlementFooter({ info }: { info: SettlementInfo }) {
+  const { t } = await getI18n();
   if (!info) {
     return (
       <p className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">Not yet billed</p>
@@ -238,7 +240,7 @@ function SettlementFooter({ info }: { info: SettlementInfo }) {
   return (
     <div className="flex min-h-11 items-center gap-2 border-t border-border/60 px-4 text-xs text-muted-foreground">
       <Badge variant={claimStatusVariant(info.status)} className="shrink-0 px-2 py-0 text-[11px]">
-        {CLAIM_STATUS_LABELS[info.status] ?? info.status}
+        {claimStatusLabel(info.status, t)}
       </Badge>
       {figures.length > 0 && <span className="min-w-0 flex-1">{figures.join("\u00A0· ")}</span>}
       <Link
@@ -527,11 +529,12 @@ export function LeaveSection({ rows, monthKey }: { rows: LeaveRow[]; monthKey: s
 
 // ─── Financial year ────────────────────────────────────────────
 
-export function FinancialYearCard({
+export async function FinancialYearCard({
   fy,
   selected,
 }: {
   fy: {
+    startYear: number;
     label: string;
     nda: number;
     ta: number;
@@ -543,6 +546,7 @@ export function FinancialYearCard({
   };
   selected: ReportMonth;
 }) {
+  const { locale } = await getI18n();
   const heights = barPercents(fy.months.map((m) => m.amount));
   return (
     <Card className="space-y-3 p-4 break-inside-avoid">
@@ -576,7 +580,7 @@ export function FinancialYearCard({
             <li key={key} className="h-full">
             <Link
               href={`/reports?month=${key}`}
-              aria-label={`${shortMonthLabel(m)}: ${formatCurrencyExact(m.amount)}`}
+              aria-label={`${shortMonthLabel(m, locale)}: ${formatCurrencyExact(m.amount)}`}
               aria-current={active ? "true" : undefined}
               className="group flex h-full min-w-0 flex-col justify-end gap-1"
             >
@@ -593,7 +597,7 @@ export function FinancialYearCard({
                   active ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
               >
-                {monthLabel(m).charAt(0)}
+                {monthInitial(m, locale)}
               </span>
             </Link>
             </li>

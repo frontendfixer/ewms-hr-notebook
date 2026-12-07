@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { formatEventCardDisplay } from "@/lib/event-card-display";
+import { EN } from "./i18n-helpers";
 
 describe("formatEventCardDisplay CR credits", () => {
   const occurredAt = new Date("2026-07-17T00:00:00.000Z");
+  const credit = {
+    domain: "CR",
+    eventType: "CR_CREDIT_ISSUED",
+    title: "+1 CR earned (expires 17 Oct 2026)",
+    occurredAt,
+    payload: { amount: 1, expiresAt: "2026-10-17T00:00:00.000Z" },
+  } as const;
 
   it("shows CR date, expiry, and leave applied date", () => {
-    const result = formatEventCardDisplay(
-      "CR",
-      "+1 CR earned (expires 17 Oct 2026)",
-      occurredAt,
-      { amount: 1, expiresAt: "2026-10-17T00:00:00.000Z" },
-      "CR_CREDIT_ISSUED",
-      { leaveAppliedAt: new Date("2026-08-20T00:00:00.000Z") },
-    );
+    const result = formatEventCardDisplay(credit, EN, {
+      leaveAppliedAt: new Date("2026-08-20T00:00:00.000Z"),
+    });
 
     expect(result.headline).toBe("+1 CR earned");
     expect(result.details).toEqual([
@@ -23,13 +26,7 @@ describe("formatEventCardDisplay CR credits", () => {
   });
 
   it("shows placeholder when leave has not been applied", () => {
-    const result = formatEventCardDisplay(
-      "CR",
-      "+1 CR earned (expires 17 Oct 2026)",
-      occurredAt,
-      { amount: 1, expiresAt: "2026-10-17T00:00:00.000Z" },
-      "CR_CREDIT_ISSUED",
-    );
+    const result = formatEventCardDisplay(credit, EN);
 
     expect(result.details).toEqual([
       "CR date 17 Jul 2026",

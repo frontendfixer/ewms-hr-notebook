@@ -25,12 +25,15 @@ import {
   shortMonthLabel,
 } from "@/lib/report-summary";
 
+import { getLocale } from "@/i18n/server";
+
 export default async function ReportsPage({
   searchParams,
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
   const userId = await requireUserId();
+  const locale = await getLocale();
   const month = parseReportMonth((await searchParams).month);
   const key = reportMonthKey(month);
   const prevMonth = shiftMonth(month, -1);
@@ -50,7 +53,9 @@ export default async function ReportsPage({
     ? inSeries.amount
     : await reportService.getMonthClaimTotal(userId, prevMonth);
 
-  const label = monthLabel(month);
+  const label = monthLabel(month, locale);
+  // English until Phase 4e translates the sentences these sit in.
+  const labelEn = monthLabel(month, "en");
   const onCurrentMonth = isSameMonth(month, currentReportMonth());
 
   return (
@@ -78,7 +83,7 @@ export default async function ReportsPage({
       />
 
       <div className="hidden print:block">
-        <h1 className="text-xl font-bold">Statement — {label}</h1>
+        <h1 className="text-xl font-bold">Statement — {labelEn}</h1>
         <p className="text-sm">
           {user?.name}
           {user?.profile?.designation && ` · ${user.profile.designation}`}
@@ -92,8 +97,8 @@ export default async function ReportsPage({
         ndaCount={statement.nda.rows.length}
         taCount={statement.ta.rows.length}
         previousTotal={previousTotal}
-        previousLabel={`${shortMonthLabel(prevMonth).split(" ")[0]}`}
-        monthName={label}
+        previousLabel={`${shortMonthLabel(prevMonth, "en").split(" ")[0]}`}
+        monthName={labelEn}
         claims={[
           { total: statement.nda.total, settlement: statement.nda.settlement },
           { total: statement.ta.total, settlement: statement.ta.settlement },

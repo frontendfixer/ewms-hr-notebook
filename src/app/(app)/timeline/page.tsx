@@ -22,6 +22,7 @@ import { timelineStats, totalEvents } from "@/lib/event-summary";
 import { hrmsStatusOf } from "@/lib/leave-hrms";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
 import { cn, formatMonthYear } from "@/lib/utils";
+import { getI18n } from "@/i18n/server";
 
 const CLAIM_TYPES = ["NIGHT_DUTY_RECORDED", "TRAVEL_RECORDED"] as const;
 
@@ -31,6 +32,7 @@ export default async function TimelinePage({
   searchParams: Promise<{ filter?: string; period?: string; limit?: string }>;
 }) {
   const userId = await requireUserId();
+  const i18n = await getI18n();
   const params = await searchParams;
   const filters = parseTimelineFilters(params.filter, params.period);
   const limit = parseTimelineLimit(params.limit);
@@ -66,13 +68,13 @@ export default async function TimelinePage({
         return status != null && status !== "PAID";
       })
     : events;
-  const stats = timelineStats(filters.type, totalEvents(matches));
+  const stats = timelineStats(filters.type, totalEvents(matches), i18n);
   const rows = matches.slice(0, limit);
   const cutOff = rows.length < matches.length;
   const mayHaveMore = cutOff && limit < TIMELINE_MAX_LIMIT;
   const months: { label: string; rows: typeof rows }[] = [];
   for (const row of rows) {
-    const label = formatMonthYear(row.occurredAt);
+    const label = formatMonthYear(row.occurredAt, i18n.locale);
     const last = months.at(-1);
     if (last?.label === label) last.rows.push(row);
     else months.push({ label, rows: [row] });

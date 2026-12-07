@@ -11,11 +11,11 @@ import { EventCard } from "@/components/timeline/event-card";
 import { EventList } from "@/components/timeline/event-row";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { CLAIM_PILL_LABELS, CLAIM_STATUS_LABELS, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { claimPillLabel, claimStatusLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { getI18n } from "@/i18n/server";
 import { stepDetails } from "@/lib/claim-summary";
-import { formatRange } from "@/lib/event-summary";
 import { monthLabel, reportMonthKey } from "@/lib/report-summary";
-import { cn, formatCurrencyExact, formatDate } from "@/lib/utils";
+import { cn, formatCurrencyExact, formatDate, formatDateRange } from "@/lib/utils";
 
 const DOMAIN = {
   NIGHT_DUTY: { icon: Moon, label: "Night duty", unit: "night" },
@@ -54,6 +54,8 @@ export default async function SettlementDetailPage({
 }) {
   const userId = await requireUserId();
   const { settlementId } = await params;
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
 
   // Find the bill first (this also checks it is the user's own), then load only
   // its month rather than every bill the user has ever had.
@@ -84,7 +86,8 @@ export default async function SettlementDetailPage({
 
   const { icon: Icon, label, unit } = DOMAIN[view.domain];
   const styles = DOMAIN_STYLES[view.domain];
-  const month = monthLabel(view);
+  // English until Phase 4d translates the sentences these sit in.
+  const month = monthLabel(view, "en");
   const SiblingIcon = sibling ? DOMAIN[sibling.domain].icon : null;
 
   return (
@@ -105,14 +108,14 @@ export default async function SettlementDetailPage({
           <p className="line-clamp-2 text-xs text-muted-foreground">
             {month} · {view.entryCount} {unit}
             {view.entryCount === 1 ? "" : "s"}
-            {view.firstEntry && view.lastEntry && ` · ${formatRange(view.firstEntry, view.lastEntry)}`}
+            {view.firstEntry && view.lastEntry && ` · ${formatDateRange(view.firstEntry, view.lastEntry, "en")}`}
           </p>
         </div>
         <Badge
           variant={view.shortPaid > 0 ? "critical" : claimStatusVariant(view.status)}
           className="shrink-0 px-2.5 py-0.5 text-xs"
         >
-          {view.shortPaid > 0 ? "Short-paid" : (CLAIM_STATUS_LABELS[view.status] ?? view.status)}
+          {view.shortPaid > 0 ? t("claim.shortPaid") : claimStatusLabel(view.status, t)}
         </Badge>
       </header>
 
@@ -135,7 +138,7 @@ export default async function SettlementDetailPage({
             {view.payments.map((p, i) => (
               <li key={i} className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="text-muted-foreground">
-                  {formatDate(p.at)}
+                  {formatDate(p.at, locale)}
                   {p.reference && ` · ${p.reference}`}
                 </span>
                 <span className="font-medium tabular-nums">
@@ -166,7 +169,7 @@ export default async function SettlementDetailPage({
                 {formatCurrencyExact(sibling.total)}
               </span>
               <Badge variant={claimStatusVariant(sibling.status)} className="px-2 py-0 text-[11px]">
-                {CLAIM_PILL_LABELS[sibling.status] ?? sibling.status}
+                {claimPillLabel(sibling.status, t)}
               </Badge>
               <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
             </Link>
@@ -181,7 +184,7 @@ export default async function SettlementDetailPage({
           currentStatus={view.status}
           outstanding={view.outstanding}
           shortPaid={view.shortPaid}
-          stepDetails={stepDetails(view)}
+          stepDetails={stepDetails(view, i18n)}
         />
       </Card>
 

@@ -9,7 +9,8 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { completeOnboarding } from "@/actions/events";
 import { UserAvatar } from "@/components/user-avatar";
 import { toastResult } from "@/lib/action-toast";
-import { DEFAULT_REST_WEEKDAY, WEEKDAY_NAMES } from "@/lib/rest-day";
+import { DEFAULT_REST_WEEKDAY, weekdayNames } from "@/lib/rest-day";
+import { useLocale } from "@/i18n/client";
 import { DEFAULT_CR_EXPIRY_DAYS } from "@/lib/design-tokens";
 
 const steps = ["Your profile", "Pay & rest day", "Leave balances"];
@@ -37,6 +38,7 @@ export function OnboardingWizard({
   userName: string;
   userImage?: string | null;
 }) {
+  const locale = useLocale();
   const [step, setStep] = useState(0);
   const [pending, startTransition] = useTransition();
   const draft = useRef(new FormData());
@@ -140,7 +142,7 @@ export function OnboardingWizard({
               defaultValue={DEFAULT_REST_WEEKDAY}
               aria-describedby="rest-hint"
             >
-              {WEEKDAY_NAMES.map((day, i) => (
+              {weekdayNames(locale).map((day, i) => (
                 <option key={day} value={i}>
                   {day}
                 </option>

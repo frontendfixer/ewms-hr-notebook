@@ -3,11 +3,11 @@ import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 import { settlementCorrelationId } from "@/lib/services/monthly-claim-utils";
-import { LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
-import type { LeaveType } from "@/generated/prisma/client";
+import { isLeaveType, leaveTypeShortLabel } from "@/lib/leave-types";
+import { tEnglish } from "@/i18n/english";
 import { formatShortDate } from "@/lib/utils";
 
-import { financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
+import { financialYearLabel, financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
 import type { ReportMonth } from "@/lib/report-types";
 
 export type { ReportMonth };
@@ -166,7 +166,7 @@ export const reportService = {
         leaveRows.push({
           type: p.usesCr
             ? "CR"
-            : (LEAVE_TYPE_SHORT_LABELS[p.leaveType as LeaveType] ?? String(p.leaveType)),
+            : (isLeaveType(p.leaveType) ? leaveTypeShortLabel(p.leaveType, tEnglish) : String(p.leaveType)),
           startDate: new Date((p.startDate as string | undefined) ?? e.occurredAt),
           endDate: new Date((p.endDate as string | undefined) ?? e.occurredAt),
           days: (p.days as number | undefined) ?? 0,
@@ -330,7 +330,9 @@ export const reportService = {
       }
     }
     return {
-      label: fy.label,
+      // English for the statement; screens build the name in the user's language from `startYear`.
+      startYear: fy.startYear,
+      label: financialYearLabel(fy.startYear, tEnglish),
       nda: round2(nda),
       ta: round2(ta),
       nights,
