@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
+import { DatePicker, Label } from "@/components/localized-pickers";
+import { LinkedText } from "@/components/linked-text";
+import { useI18n } from "@/i18n/client";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DatePicker } from "@/components/ui/date-picker";
 import { recordTravel } from "@/actions/events";
 import { TaAllowancePreview } from "@/components/flows/ta-allowance-preview";
 import { toastResult } from "@/lib/action-toast";
@@ -46,6 +47,7 @@ export function TravelForm({
   edit,
 }: TravelFormProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [journeyDate, setJourneyDate] = useState(edit?.journeyDate ?? "");
   const [returnDate, setReturnDate] = useState(edit?.returnDate ?? "");
   const [departureTime, setDepartureTime] = useState(edit?.departureTime ?? "");
@@ -66,7 +68,7 @@ export function TravelForm({
     if (!day || !back || dep == null || ret == null) return null;
     const departure = new Date(day.getTime() + dep * 60_000);
     const arrival = new Date(back.getTime() + ret * 60_000);
-    if (!(arrival > departure)) return { error: "Return must be after departure" } as const;
+    if (!(arrival > departure)) return { error: "returnAfter" } as const;
     const slabs = tourDaySlabs(departure, arrival);
     return { slabs, percent: slabs.reduce((s, d) => s + d.percent, 0) } as const;
   }, [journeyDate, returnDate, departureTime, returnTime]);
@@ -86,26 +88,21 @@ export function TravelForm({
   return (
     <Card className="mx-auto max-w-lg">
       <CardHeader>
-        <CardTitle>{edit ? "Edit Travel" : "Record Travel"}</CardTitle>
+        <CardTitle>{edit ? t("travel.editTitle") : t("travel.recordTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Daily allowance is worked out from the time you were away from
-          headquarters.
+          {t("travel.intro")}
         </p>
       </CardHeader>
       <CardContent>
         {!rateKnown && (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            Set your{" "}
-            <Link href="/settings" className="font-medium underline">
-              Pay Level in Settings
-            </Link>{" "}
-            so the daily allowance rate can be worked out.
+            <LinkedText message={t("travel.setPayLevel")} href="/settings" linkClassName="font-medium underline" />
           </p>
         )}
         <form
           action={async (fd) => {
             const result = await recordTravel(fd);
-            if (!toastResult(result, edit ? "Travel updated" : "Travel recorded")) return;
+            if (!toastResult(result, edit ? t("travel.toast.updated") : t("travel.toast.recorded"))) return;
             router.push(edit ? `/timeline/${result.data?.id}` : "/timeline?filter=TRAVEL");
           }}
           className="space-y-4"
@@ -113,23 +110,23 @@ export function TravelForm({
           {edit && <input type="hidden" name="replacesEventId" value={edit.eventId} />}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="ta-from">From</Label>
+              <Label htmlFor="ta-from">{t("travel.from")}</Label>
               <Input
                 id="ta-from"
                 name="from"
-                placeholder="Optional"
+                placeholder={t("travel.optional")}
                 defaultValue={edit?.from}
               />
             </div>
             <div>
               <Label htmlFor="ta-to" required>
-                To (destination)
+                {t("travel.to")}
               </Label>
               <Input
                 id="ta-to"
                 name="to"
                 required
-                placeholder="e.g. KGP"
+                placeholder={t("travel.toPlaceholder")}
                 defaultValue={edit?.to}
               />
             </div>
@@ -137,20 +134,20 @@ export function TravelForm({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label id="ta-journey-label" required>
-                Left HQ on
+                {t("travel.leftOn")}
               </Label>
               <DatePicker
                 aria-labelledby="ta-journey-label"
                 aria-required
                 name="journeyDate"
                 required
-                placeholder="Date"
+                placeholder={t("date.short")}
                 defaultValue={edit?.journeyDate}
                 onValueChange={setJourneyDate}
               />
             </div>
             <div>
-              <Label htmlFor="ta-dep">at</Label>
+              <Label htmlFor="ta-dep">{t("travel.at")}</Label>
               <Input
                 id="ta-dep"
                 name="departureTime"
@@ -160,16 +157,16 @@ export function TravelForm({
               />
             </div>
             <div>
-              <Label>Returned on</Label>
+              <Label>{t("travel.returnedOn")}</Label>
               <DatePicker
                 name="returnDate"
-                placeholder="Same day"
+                placeholder={t("travel.sameDay")}
                 defaultValue={edit?.returnDate}
                 onValueChange={setReturnDate}
               />
             </div>
             <div>
-              <Label htmlFor="ta-ret">at</Label>
+              <Label htmlFor="ta-ret">{t("travel.at")}</Label>
               <Input
                 id="ta-ret"
                 name="returnTime"
@@ -180,19 +177,19 @@ export function TravelForm({
             </div>
           </div>
           {computed && "error" in computed && (
-            <p className="text-xs text-destructive">{computed.error}</p>
+            <p className="text-xs text-destructive">{t("travel.returnAfter")}</p>
           )}
           {!!departureTime !== !!returnTime && (
             <p className="text-xs text-muted-foreground">
-              Add both times to calculate the allowance.
+              {t("travel.bothTimes")}
             </p>
           )}
           <div>
-            <Label htmlFor="ta-purpose">Purpose</Label>
+            <Label htmlFor="ta-purpose">{t("travel.purpose")}</Label>
             <Input
               id="ta-purpose"
               name="purpose"
-              placeholder="Inspection, training..."
+              placeholder={t("travel.purposePlaceholder")}
               defaultValue={edit?.purpose}
             />
           </div>
@@ -204,7 +201,7 @@ export function TravelForm({
               onChange={(e) => setBeyond8Km(e.target.checked)}
               className="h-4 w-4 accent-primary"
             />
-            Duty place is more than 8 km from headquarters
+            {t("travel.beyond8")}
           </label>
           <div className="rounded-xl border border-border p-3">
             <label className="flex items-center gap-2 text-sm">
@@ -215,12 +212,12 @@ export function TravelForm({
                 onChange={(e) => setManual(e.target.checked)}
                 className="h-4 w-4 accent-primary"
               />
-              Enter claim % myself
+              {t("travel.manual")}
             </label>
             {manual && (
               <div className="mt-3">
                 <Label htmlFor="ta-percent" required>
-                  Claim (%)
+                  {t("travel.claimPercent")}
                 </Label>
                 <Input
                   id="ta-percent"
@@ -233,8 +230,7 @@ export function TravelForm({
                   onChange={(e) => setClaimPercent(e.target.value)}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Per calendar day: up to 6 h away = 30%, 6–12 h = 70%, over 12 h =
-                  100%. Add the days (e.g. 170 for a full day + 70%). Up to 3000%.
+                  {t("travel.manualHelp")}
                 </p>
               </div>
             )}
@@ -252,27 +248,26 @@ export function TravelForm({
           ) : (
             rateKnown && (
               <p className="text-xs text-muted-foreground">
-                Enter departure and return times to calculate the allowance, or
-                enter the claim % yourself.
+                {t("travel.enterTimes")}
               </p>
             )
           )}
           <div>
-            <Label htmlFor="ta-remarks">Remarks</Label>
+            <Label htmlFor="ta-remarks">{t("common.remarks")}</Label>
             <Textarea
               id="ta-remarks"
               name="remarks"
               rows={2}
-              placeholder="Train no., duty card no."
+              placeholder={t("travel.remarksPlaceholder")}
               defaultValue={edit?.remarks ?? undefined}
             />
           </div>
           <SubmitButton
             className="w-full"
-            pendingLabel={edit ? "Saving…" : "Recording…"}
+            pendingLabel={edit ? t("common.saving") : t("common.recording")}
             disabled={!rateKnown || percent == null || !journeyDate}
           >
-            {edit ? "Save changes" : "Record"}
+            {edit ? t("common.saveChanges") : t("quick.record")}
           </SubmitButton>
         </form>
       </CardContent>

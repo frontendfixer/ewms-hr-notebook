@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { LinkedText } from "@/components/linked-text";
+import { useI18n } from "@/i18n/client";
 import { calculateTaAmount, type TourDay } from "@/lib/calculations/allowances";
-import { formatCurrencyExact, formatShortDate } from "@/lib/utils";
-import { parseLocalDateValue } from "@/lib/date-values";
+import { formatCurrencyExact } from "@/lib/utils";
+import { formatLocalShortDate, parseLocalDateValue } from "@/lib/date-values";
 
 type TaAllowancePreviewProps = {
   dailyRate: number;
@@ -24,15 +25,16 @@ export function TaAllowancePreview({
   payLevel,
   usingOverride,
 }: TaAllowancePreviewProps) {
+  const { t, locale } = useI18n();
   const amount = calculateTaAmount(dailyRate, claimPercent);
 
   return (
     <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm" aria-live="polite">
-      <p className="font-medium">Daily allowance for this journey</p>
-      <p className="text-lg">{formatCurrencyExact(amount)}</p>
+      <p className="font-medium">{t("ta.title")}</p>
+      <p className="text-lg">{formatCurrencyExact(amount, locale)}</p>
       {!beyond8Km && !manual ? (
         <p className="text-xs text-muted-foreground">
-          No daily allowance for duty within 8 km of headquarters.
+          {t("ta.within8")}
         </p>
       ) : (
         <>
@@ -40,23 +42,24 @@ export function TaAllowancePreview({
             <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
               {slabs.map((d) => (
                 <li key={d.date}>
-                  {formatShortDate(parseLocalDateValue(d.date) ?? d.date)}: {d.hours} h away →{" "}
-                  {d.percent}%
+                  {t("ta.slab", {
+                    date: formatLocalShortDate(parseLocalDateValue(d.date) ?? new Date(d.date), locale),
+                    hours: d.hours,
+                    percent: d.percent,
+                  })}
                 </li>
               ))}
             </ul>
           )}
           <p className="mt-1 text-xs text-muted-foreground">
-            {formatCurrencyExact(dailyRate)}/day × {claimPercent}%
-            {usingOverride
-              ? " (your rate override)"
-              : payLevel != null
-                ? ` (Pay Level ${payLevel})`
-                : ""}{" "}
-            —{" "}
-            <Link href="/settings" className="text-primary hover:underline">
-              rates in Settings
-            </Link>
+            <LinkedText
+              message={t(
+                usingOverride ? "ta.rate.override" : payLevel != null ? "ta.rate.level" : "ta.rate.plain",
+                { rate: formatCurrencyExact(dailyRate, locale), percent: claimPercent, level: payLevel ?? "" },
+              )}
+              href="/settings"
+              linkClassName="text-primary hover:underline"
+            />
           </p>
         </>
       )}

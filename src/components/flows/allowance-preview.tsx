@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 import {
   calculateNda,
@@ -8,6 +7,9 @@ import {
   NDA_BASIC_PAY_CEILING,
   NDA_MAX_PAY_LEVEL,
 } from "@/lib/calculations/allowances";
+import { LinkedText } from "@/components/linked-text";
+import { useI18n } from "@/i18n/client";
+import { durationLabel } from "@/lib/event-summary";
 import { parseLocalDateValue } from "@/lib/date-values";
 import { eachDayInclusive, formatCurrencyExact } from "@/lib/utils";
 
@@ -21,12 +23,6 @@ type AllowancePreviewProps = {
   endTime: string;
 };
 
-function formatMinutes(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return m ? `${h} h ${m} min` : `${h} h`;
-}
-
 export function AllowancePreview({
   basicPay,
   payLevel,
@@ -36,6 +32,7 @@ export function AllowancePreview({
   startTime,
   endTime,
 }: AllowancePreviewProps) {
+  const { t, locale } = useI18n();
   const configured = basicPay > 0;
 
   const preview = useMemo(() => {
@@ -55,11 +52,7 @@ export function AllowancePreview({
   if (!configured) {
     return (
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        Set your{" "}
-        <Link href="/settings" className="font-medium underline">
-          Basic Pay & Pay Level in Settings
-        </Link>{" "}
-        to calculate NDA automatically.
+        <LinkedText message={t("allow.setBasicPay")} href="/settings" linkClassName="font-medium underline" />
       </p>
     );
   }
@@ -67,10 +60,9 @@ export function AllowancePreview({
   const levelWarning =
     payLevel != null && payLevel > NDA_MAX_PAY_LEVEL ? (
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        NDA is admissible up to Pay Level {NDA_MAX_PAY_LEVEL}
         {payLevel === NDA_MAX_PAY_LEVEL + 1
-          ? " — Level 8 only if reached through MACP."
-          : "."}
+          ? t("allow.levelCapMacp", { max: NDA_MAX_PAY_LEVEL, next: NDA_MAX_PAY_LEVEL + 1 })
+          : t("allow.levelCap", { max: NDA_MAX_PAY_LEVEL })}
       </p>
     ) : null;
 
@@ -82,27 +74,31 @@ export function AllowancePreview({
       {levelWarning}
       <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm" aria-live="polite">
         <p className="font-medium">
-          NDA for {preview.nights} night{preview.nights === 1 ? "" : "s"}
+          {t("allow.nights", { count: preview.nights })}
         </p>
-        <p className="text-lg">{formatCurrencyExact(preview.total)}</p>
+        <p className="text-lg">{formatCurrencyExact(preview.total, locale)}</p>
         {first.nightMinutes === 0 ? (
           <p className="text-xs text-destructive">
-            No part of this duty falls between 22:00 and 06:00.
+            {t("allow.noNight")}
           </p>
         ) : (
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             <li>
-              Night hours (22:00–06:00): {formatMinutes(first.nightMinutes)} → paid
-              weightage {formatMinutes(first.weightageHours * 60)} per night
+              {t("allow.nightHours", {
+                night: durationLabel(first.nightMinutes, t),
+                weight: durationLabel(first.weightageHours * 60, t),
+              })}
             </li>
             <li>
-              Hourly rate {formatCurrencyExact(first.hourlyRate)} = (Basic{" "}
-              {formatCurrencyExact(first.ndaBasicPay)} + DA{" "}
-              {preview.daPercents.join("/")}%) ÷ 200
+              {t("allow.hourlyRate", {
+                rate: formatCurrencyExact(first.hourlyRate, locale),
+                basic: formatCurrencyExact(first.ndaBasicPay, locale),
+                da: preview.daPercents.join("/"),
+              })}
             </li>
             {basicPay > NDA_BASIC_PAY_CEILING && (
               <li>
-                Basic pay capped at {formatCurrencyExact(NDA_BASIC_PAY_CEILING)} for NDA
+                {t("allow.capped", { amount: formatCurrencyExact(NDA_BASIC_PAY_CEILING, locale) })}
               </li>
             )}
           </ul>
