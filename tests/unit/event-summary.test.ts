@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeTotals,
+  timelineStats,
   summarizeEvent,
   totalEvents,
   type SummaryEvent,
@@ -316,6 +316,7 @@ describe("totals", () => {
     expect(totalEvents(events)).toEqual({
       count: 5,
       claimAmount: 1250.5,
+      nightMinutes: 0,
       leaveDays: 2.5,
       crEarned: 2,
     });
@@ -328,9 +329,26 @@ describe("totals", () => {
     expect(totals.crEarned).toBe(0.5);
   });
 
-  it("describes only the non-zero parts", () => {
-    expect(describeTotals(totalEvents(events))).toEqual(["₹1,251", "2.5d leave", "+2 CR"]);
-    expect(describeTotals(totalEvents([]))).toEqual([]);
+  it("labels mixed, pending and single-domain totals", () => {
+    const totals = totalEvents(events);
+    expect(timelineStats("all", totals).map(stat => stat.value)).toEqual(["5", "₹1,251", "2.5", "2"]);
+    expect(timelineStats("pending", totals).map(stat => stat.label)).toEqual(["Pending entries", "Unpaid claims", "Leave days"]);
+    expect(timelineStats("all", totals).map(stat => stat.label)).toEqual(["Entries", "Claimed", "Leave days", "CR earned"]);
+    expect(timelineStats("CR", totals).map(stat => stat.label)).toEqual(["Entries", "CR earned"]);
+    expect(timelineStats("LEAVE", totals).map(stat => stat.label)).toEqual(["Entries", "Leave days"]);
+    expect(timelineStats("TRAVEL", totalEvents([])).at(-1)?.value).toBe("₹0");
+    const night = totalEvents([{ eventType: "NIGHT_DUTY_RECORDED", title: "", payload: { nightMinutes: 95 } }]);
+    expect(timelineStats("NIGHT_DUTY", night)[1].value).toBe("1h 35m");
+  });
+
+  it("keeps big numbers free of float noise and minute overflow", () => {
+    const leaves = [0.5, 9.1, 0.2].map(days => ({ eventType: "LEAVE_RECORDED", title: "", payload: { days } }));
+    expect(timelineStats("LEAVE", totalEvents(leaves))[1].value).toBe("9.8");
+    const nights = [59.8, 59.8].map(nightMinutes => ({ eventType: "NIGHT_DUTY_RECORDED", title: "", payload: { nightMinutes, amount: 61728 } }));
+    const night = timelineStats("NIGHT_DUTY", totalEvents(nights));
+    expect(night[1].value).toBe("2h");
+    expect(night[2].value).toBe("₹1,23,456");
+    expect(timelineStats("all", { count: 1234, claimAmount: 0, nightMinutes: 0, leaveDays: 0, crEarned: 0 })[0].value).toBe("1,234");
   });
 });
 

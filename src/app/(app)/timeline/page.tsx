@@ -18,9 +18,10 @@ import {
   TIMELINE_MAX_LIMIT,
   TIMELINE_PAGE_SIZE,
 } from "@/lib/timeline-filters";
-import { describeTotals, totalEvents } from "@/lib/event-summary";
+import { timelineStats, totalEvents } from "@/lib/event-summary";
 import { hrmsStatusOf } from "@/lib/leave-hrms";
-import { formatMonthYear } from "@/lib/utils";
+import { DOMAIN_STYLES } from "@/lib/design-tokens";
+import { cn, formatMonthYear } from "@/lib/utils";
 
 const CLAIM_TYPES = ["NIGHT_DUTY_RECORDED", "TRAVEL_RECORDED"] as const;
 
@@ -39,93 +40,82 @@ export default async function TimelinePage({
     domain: timelineDomain(filters.type),
     from,
     to,
-    limit,
+    limit: null,
     rootOnly: true,
-    // Pending is claims not yet paid and leaves not yet passed in HRMS; asking
-    // for just those keeps the limit from being spent on CR rows that would be
-    // filtered out.
     ...(filters.type === "pending"
       ? { eventTypes: [...CLAIM_TYPES, "LEAVE_RECORDED" as const] }
       : {}),
   });
 
-  // Claim status lives on the monthly settlement, so ask for the real thing
-  // rather than trusting each entry's own payload. Both lookups are batched:
-  // one query for all claims, one for CR usage.
+  // Pending needs the settlement status of every candidate before pagination.
+  // Other views only need statuses and CR usage for the cards on screen.
+  const candidates = filters.type === "pending" ? events : events.slice(0, limit);
   const [claimStatuses, crUsage] = await Promise.all([
     claimStatusService.getStatuses(
-      events.filter((e) => (CLAIM_TYPES as readonly string[]).includes(e.eventType)),
+      candidates.filter((e) => (CLAIM_TYPES as readonly string[]).includes(e.eventType)),
     ),
-    events.some((e) => e.eventType === "CR_CREDIT_ISSUED")
+    candidates.some((e) => e.eventType === "CR_CREDIT_ISSUED")
       ? eventService.getCrUsage(userId)
       : new Map<string, CrUsage>(),
   ]);
 
-  const rows = events
-    .map((event) => ({
-      event,
-      claimStatus: claimStatuses.get(event.id) ?? null,
-      crUsage: crUsage.get(event.id) ?? null,
-    }))
-    .filter(({ event, claimStatus }) => {
-      if (filters.type !== "pending") return true;
-      if (event.eventType === "LEAVE_RECORDED") {
-        return hrmsStatusOf(event.payload) !== "PASSED";
-      }
-      return claimStatus != null && claimStatus !== "PAID";
-    });
-
+  const matches = filters.type === "pending"
+    ? events.filter((event) => {
+        if (event.eventType === "LEAVE_RECORDED") return hrmsStatusOf(event.payload) !== "PASSED";
+        const status = claimStatuses.get(event.id);
+        return status != null && status !== "PAID";
+      })
+    : events;
+  const stats = timelineStats(filters.type, totalEvents(matches));
+  const rows = matches.slice(0, limit);
+  const cutOff = rows.length < matches.length;
+  const mayHaveMore = cutOff && limit < TIMELINE_MAX_LIMIT;
   const months: { label: string; rows: typeof rows }[] = [];
   for (const row of rows) {
-    const label = formatMonthYear(row.event.occurredAt);
+    const label = formatMonthYear(row.occurredAt);
     const last = months.at(-1);
     if (last?.label === label) last.rows.push(row);
     else months.push({ label, rows: [row] });
   }
 
-  // When the list is cut at the limit, the oldest month is only partly shown,
-  // so its total (and a plain "N entries") would read like a full count.
-  const mayHaveMore = events.length >= limit && limit < TIMELINE_MAX_LIMIT;
-  const cutOff = events.length >= limit;
-  const totals = totalEvents(rows.map((r) => r.event));
-  const summary = [
-    cutOff
-      ? `Latest ${totals.count}`
-      : `${totals.count} ${totals.count === 1 ? "entry" : "entries"}`,
-    ...describeTotals(totals).map((part, i) =>
-      filters.type === "pending" && i === 0 ? `${part} pending` : part,
-    ),
-  ];
   const hasFilters = filters.type !== "all" || filters.period !== "all";
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-3">
-      <header className="flex items-end justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold leading-tight">Timeline</h1>
-          {rows.length > 0 && (
-            <p className="line-clamp-2 text-xs text-muted-foreground">
-              {summary.join("\u00A0· ")}
-            </p>
-          )}
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">Timeline</h1>
+          <div className="flex items-center gap-0.5 rounded-xl bg-muted p-0.5 max-[379px]:w-full max-[379px]:justify-between">
+            <Suspense>
+              <TimelineDomainChips />
+              <TimelinePeriodFilters />
+            </Suspense>
+          </div>
         </div>
-        <Suspense>
-          <TimelinePeriodFilters />
-        </Suspense>
+        {/* Cells sit on a 1px border-coloured gap, so a long figure wraps to a new row with dividers intact instead of breaking mid-number. */}
+        <dl aria-label="Filtered totals" className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 text-card-foreground shadow-sm">
+          {stats.map(({ label, value, domain }) => {
+            const styles = DOMAIN_STYLES[domain ?? "META"];
+            return (
+              <div key={label} className="flex-auto bg-card px-2 py-1.5 text-center">
+                <dt className={cn("flex items-center justify-center gap-1 text-[11px] font-semibold leading-4", styles.label)}>
+                  <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", styles.dot)} />
+                  {label}
+                </dt>
+                <dd className="text-lg font-bold leading-tight tracking-tight tabular-nums whitespace-nowrap">
+                  {value}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       </header>
-      <Suspense>
-        <TimelineDomainChips />
-      </Suspense>
 
       {rows.length === 0 ? (
         <div className="px-2 py-12 text-center text-sm text-muted-foreground">
           {hasFilters ? (
             <>
-              <p>
-                {mayHaveMore
-                  ? `Nothing in the latest ${limit} entries matches these filters.`
-                  : "Nothing matches these filters."}
-              </p>
+              <p>Nothing matches these filters.</p>
               <Link
                 href="/timeline"
                 className="mt-2 inline-block font-medium text-primary hover:underline"
@@ -138,44 +128,34 @@ export default async function TimelinePage({
           )}
         </div>
       ) : (
-        months.map(({ label, rows: monthRows }, monthIndex) => {
-          const partial = cutOff && monthIndex === months.length - 1;
-          const monthTotals = partial
-            ? []
-            : describeTotals(totalEvents(monthRows.map((r) => r.event)));
-          return (
-            <section key={label} aria-label={label}>
-              <div className="mb-1.5 flex items-baseline justify-between gap-3 px-1">
-                <h2 className="text-xs font-semibold text-muted-foreground">
-                  {label}
-                </h2>
-                {monthTotals.length > 0 && (
-                  <p className="truncate text-xs tabular-nums text-muted-foreground">
-                    {monthTotals.join(" · ")}
-                  </p>
-                )}
-              </div>
-              <EventList>
-                {monthRows.map(({ event, claimStatus, crUsage }) => (
-                  <EventCard
-                    key={event.id}
-                    id={event.id}
-                    title={event.title}
-                    domain={event.domain}
-                    occurredAt={event.occurredAt}
-                    payload={event.payload}
-                    eventType={event.eventType}
-                    remarks={event.remarks}
-                    claimStatus={claimStatus}
-                    crUsage={crUsage}
-                  />
-                ))}
-              </EventList>
-            </section>
-          );
-        })
+        months.map(({ label, rows: monthRows }) => (
+          <section key={label} aria-label={label}>
+            <h2 className="mb-1.5 flex items-center gap-3 px-1 text-xs font-semibold text-muted-foreground after:h-px after:flex-1 after:bg-border">
+              {label}
+            </h2>
+            <EventList>
+              {monthRows.map((event) => (
+                <EventCard
+                  key={event.id}
+                  id={event.id}
+                  title={event.title}
+                  domain={event.domain}
+                  occurredAt={event.occurredAt}
+                  payload={event.payload}
+                  eventType={event.eventType}
+                  remarks={event.remarks}
+                  claimStatus={claimStatuses.get(event.id) ?? null}
+                  crUsage={crUsage.get(event.id) ?? null}
+                />
+              ))}
+            </EventList>
+          </section>
+        ))
       )}
 
+      {cutOff && (
+        <p className="text-center text-xs text-muted-foreground">Showing {rows.length} of {matches.length} entries</p>
+      )}
       {mayHaveMore && (
         <Link
           href={timelineHref(filters, limit + TIMELINE_PAGE_SIZE)}

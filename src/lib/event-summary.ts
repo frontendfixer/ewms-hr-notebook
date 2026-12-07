@@ -1,3 +1,4 @@
+import type { TimelineType } from "@/lib/timeline-filters";
 import type { EventDomain, LeaveType } from "@/generated/prisma/client";
 import { CLAIM_PILL_LABELS, CLAIM_STATUS_LABELS, claimStatusVariant } from "@/lib/design-tokens";
 import type { STATUS_COLORS } from "@/lib/design-tokens";
@@ -101,8 +102,10 @@ function trim(n: number): string {
 }
 
 function minutesLabel(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
+  // Round first, so a sum like 119.6 reads "2h", not "1h 60m".
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   if (h === 0) return `${m}m`;
   return m ? `${h}h ${m}m` : `${h}h`;
 }
@@ -318,6 +321,7 @@ export type EventTotals = {
   count: number;
   /** Night duty + travel money in the group. */
   claimAmount: number;
+  nightMinutes: number;
   leaveDays: number;
   crEarned: number;
 };
@@ -325,11 +329,12 @@ export type EventTotals = {
 export function totalEvents(
   events: { eventType: string; title: string; payload: unknown }[],
 ): EventTotals {
-  const totals: EventTotals = { count: events.length, claimAmount: 0, leaveDays: 0, crEarned: 0 };
+  const totals: EventTotals = { count: events.length, claimAmount: 0, nightMinutes: 0, leaveDays: 0, crEarned: 0 };
   for (const e of events) {
     const p = (e.payload ?? {}) as Payload;
     if (e.eventType === "NIGHT_DUTY_RECORDED" || e.eventType === "TRAVEL_RECORDED") {
       totals.claimAmount += p.amount ?? 0;
+      if (e.eventType === "NIGHT_DUTY_RECORDED") totals.nightMinutes += p.nightMinutes ?? 0;
     } else if (e.eventType === "LEAVE_RECORDED") {
       totals.leaveDays += p.days ?? 0;
     } else if (e.eventType === "CR_CREDIT_ISSUED") {
@@ -339,11 +344,35 @@ export function totalEvents(
   return totals;
 }
 
-/** Short chips for a month header or the page header: only non-zero parts. */
-export function describeTotals(totals: EventTotals): string[] {
-  const parts: string[] = [];
-  if (totals.claimAmount > 0) parts.push(formatCurrency(totals.claimAmount));
-  if (totals.leaveDays > 0) parts.push(`${trim(totals.leaveDays)}d leave`);
-  if (totals.crEarned > 0) parts.push(`+${trim(totals.crEarned)} CR`);
-  return parts;
+type TimelineStat = { label: string; value: string; domain?: EventDomain };
+
+/** Big-number row above the timeline: totals of every entry the filter matches. */
+export function timelineStats(type: TimelineType, totals: EventTotals): TimelineStat[] {
+  const stats: TimelineStat[] = [{
+    label: type === "pending" ? "Pending entries" : "Entries",
+    value: totals.count.toLocaleString("en-IN"),
+  }];
+  if (type === "NIGHT_DUTY") {
+    stats.push({ label: "Night duty", value: minutesLabel(totals.nightMinutes), domain: type });
+  }
+  if (type !== "CR" && type !== "LEAVE") {
+    stats.push({
+      label: type === "TRAVEL"
+        ? "TA claimed"
+        : type === "NIGHT_DUTY"
+          ? "NDA claimed"
+          : type === "pending"
+            ? "Unpaid claims"
+            : "Claimed",
+      value: formatCurrency(totals.claimAmount),
+      domain: type === "TRAVEL" || type === "NIGHT_DUTY" ? type : undefined,
+    });
+  }
+  if (type === "all" || type === "LEAVE" || type === "pending") {
+    stats.push({ label: "Leave days", value: trim(totals.leaveDays), domain: "LEAVE" });
+  }
+  if (type === "all" || type === "CR") {
+    stats.push({ label: "CR earned", value: trim(totals.crEarned), domain: "CR" });
+  }
+  return stats;
 }
