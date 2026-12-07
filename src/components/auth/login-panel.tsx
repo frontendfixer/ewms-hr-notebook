@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Loader2, Moon, ShieldCheck, Train, Wallet } from "lucide-react";
 import { BrandDisclaimer, LogoTile } from "@/components/brand/logo";
 import { devSignIn } from "@/actions/dev-login";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useT } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 import {
   autoSignInAlreadyTried,
@@ -37,10 +39,10 @@ function GoogleMark({ className }: { className?: string }) {
 }
 
 const FEATURES = [
-  { icon: Moon, text: "Night duty allowance, worked out for you" },
-  { icon: Train, text: "Travel allowance and journeys" },
-  { icon: CalendarDays, text: "CR credits and leave balances" },
-  { icon: Wallet, text: "Monthly bills and what is still due" },
+  { icon: Moon, key: "login.feature.nightDuty" },
+  { icon: Train, key: "login.feature.travel" },
+  { icon: CalendarDays, key: "login.feature.credits" },
+  { icon: Wallet, key: "login.feature.bills" },
 ] as const;
 
 export function LoginPanel({
@@ -55,6 +57,7 @@ export function LoginPanel({
   /** Local development only (see src/lib/dev-login.ts): offer to skip Google. */
   devLogin?: boolean;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // localStorage is read on the client only; the server render shows no hint.
@@ -112,29 +115,30 @@ export function LoginPanel({
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  const message = failed ? "Couldn’t reach Google. Check your connection and try again." : error;
+  const message = failed ? t("login.unreachable") : error;
 
   return (
     <main className="flex min-h-dvh flex-col bg-gradient-to-b from-primary/10 via-background to-background px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))]">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col">
+        <LanguageSwitcher className="ml-auto w-44" />
         <div className="flex flex-1 flex-col justify-center gap-8 py-8">
           <div className="space-y-4">
             <LogoTile size="lg" />
             <div>
               <h1 className="text-3xl font-bold tracking-tight">EWMS</h1>
               <p className="mt-1 text-base text-muted-foreground">
-                Your personal Indian Railways HR notebook
+                {t("login.subtitle")}
               </p>
             </div>
           </div>
 
           <ul className="space-y-3">
-            {FEATURES.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3 text-sm">
+            {FEATURES.map(({ icon: Icon, key }) => (
+              <li key={key} className="flex items-center gap-3 text-sm">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="h-4 w-4" aria-hidden />
                 </span>
-                {text}
+                {t(key)}
               </li>
             ))}
           </ul>
@@ -143,7 +147,7 @@ export function LoginPanel({
         <div className="space-y-3">
           {signedOut && !message && (
             <p role="status" className="text-center text-sm text-muted-foreground">
-              You’ve been signed out.
+              {t("login.signedOut")}
             </p>
           )}
           {message && (
@@ -168,11 +172,11 @@ export function LoginPanel({
             )}
             {busy
               ? hint
-                ? "Signing you in…"
-                : "Opening Google…"
+                ? t("login.signingIn")
+                : t("login.openingGoogle")
               : hint && !signedOut
-                ? "Continue with Google"
-                : "Sign in with Google"}
+                ? t("login.continueGoogle")
+                : t("login.signInGoogle")}
           </button>
 
           {hint && !busy && (
@@ -185,7 +189,7 @@ export function LoginPanel({
               }}
               className="flex min-h-11 w-full items-center justify-center text-sm font-medium text-primary hover:underline"
             >
-              Use a different Google account
+              {t("login.differentAccount")}
             </button>
           )}
 
@@ -218,12 +222,11 @@ export function LoginPanel({
           <p className="flex items-start justify-center gap-1.5 pt-1 text-center text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>
-              Only your name, email and photo are used. You stay signed in on this device; sign
-              out any time from More.
+              {t("login.privacy", { more: t("nav.more"), settings: t("nav.settings") })}
             </span>
           </p>
         </div>
-        <BrandDisclaimer className="mt-6" />
+        <BrandDisclaimer className="mt-6">{t("brand.disclaimer")}</BrandDisclaimer>
       </div>
     </main>
   );

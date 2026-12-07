@@ -18,6 +18,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 import { clearPrivateCaches } from "@/lib/clear-private-caches";
 import { forgetSignedInUser } from "@/lib/session-hint";
 
@@ -36,6 +37,7 @@ export function SignOutButton({
   scope = "device",
 }: SignOutButtonProps) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
 
@@ -55,7 +57,7 @@ export function SignOutButton({
     });
   };
 
-  const label = scope === "all" ? "Sign out of all devices" : "Sign out";
+  const label = scope === "all" ? t("signOut.all") : t("common.signOut");
 
   const trigger =
     variant === "row" ? (
@@ -71,7 +73,7 @@ export function SignOutButton({
             <LogOut className="h-[18px] w-[18px]" aria-hidden />
           </span>
           <span className="text-sm font-medium text-destructive">
-            {pending ? "Signing out…" : label}
+            {pending ? t("signOut.pending") : label}
           </span>
         </AlertDialogTrigger>
       </Card>
@@ -87,7 +89,7 @@ export function SignOutButton({
         disabled={pending}
       >
         <LogOut className="h-4 w-4" />
-        {pending ? "Signing out…" : "Sign out"}
+        {pending ? t("signOut.pending") : label}
       </AlertDialogTrigger>
     );
 
@@ -101,23 +103,21 @@ export function SignOutButton({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {scope === "all" ? "Sign out of every device?" : "Sign out?"}
+            {scope === "all" ? t("signOut.allTitle") : t("signOut.title")}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {scope === "all"
-              ? "This ends every session of your account, including this one. You'll need to sign in again."
-              : "You'll need to sign in again to see your notebook on this device."}
+            {scope === "all" ? t("signOut.allDescription") : t("signOut.description")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={pending}
             // Doesn't close the dialog: it stays up (and locked) until the redirect.
             onClick={handleSignOut}
           >
-            {pending ? "Signing out…" : label}
+            {pending ? t("signOut.pending") : label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

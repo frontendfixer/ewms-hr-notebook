@@ -7,6 +7,7 @@ import { QuickAddFab } from "@/components/shell/quick-add-fab";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { SessionKeepAlive } from "@/components/auth/session-keep-alive";
 import { LogoTile } from "@/components/brand/logo";
+import { getT } from "@/i18n/server";
 
 export default async function AppLayout({
   children,
@@ -18,6 +19,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
+  const t = await getT();
   const profile = await ensureProfile(session.user.id);
   if (!profile.onboardingDone) {
     redirect("/onboarding");
@@ -39,7 +41,7 @@ export default async function AppLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur print:hidden">
           {/* The sidebar (with the logo) is desktop only; this keeps the brand on phones. */}
-          <Link href="/home" aria-label="EWMS home" className="shrink-0 lg:hidden">
+          <Link href="/home" aria-label={t("brand.homeAria")} className="shrink-0 lg:hidden">
             <LogoTile size="sm" />
           </Link>
           <CommandPalette />

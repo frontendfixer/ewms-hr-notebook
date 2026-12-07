@@ -5,12 +5,14 @@ import { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const router = useRouter();
+  const t = useT();
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -62,7 +64,7 @@ export function CommandPalette() {
         className="flex h-10 w-full max-w-md items-center gap-2 rounded-xl border border-input bg-background px-3 text-sm text-muted-foreground"
       >
         <Search className="h-4 w-4" />
-        <span className="flex-1 text-left">Search...</span>
+        <span className="flex-1 text-left">{t("search.placeholder")}</span>
         <kbd className="hidden rounded border px-1.5 text-xs sm:inline">⌘K</kbd>
       </button>
 
@@ -78,12 +80,12 @@ export function CommandPalette() {
           >
             <Input
               autoFocus
-              placeholder="Search travel, leave, bills..."
+              placeholder={t("search.recordsPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Type to search all your records
+              {t("search.hint")}
             </p>
           </div>
         </div>,

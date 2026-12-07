@@ -6,6 +6,13 @@
  * "Stays in Latin" section of docs/I18N-GLOSSARY.md. */
 export const ALLOWED_LATIN: readonly string[] = ["EWMS", "Google"];
 
+/**
+ * Message keys where an English word that is a glossary term is used in an ordinary sense, so the
+ * Hindi need not contain the term (e.g. "Leave blank" is not the leave type). Keep this short and
+ * say why next to each key.
+ */
+export const GLOSSARY_EXEMPT_KEYS: ReadonlySet<string> = new Set<string>([]);
+
 export const GLOSSARY: readonly { en: string; hi: string }[] = [
   // Abbreviations
   { en: "CR", hi: "सीआर" },
@@ -19,6 +26,7 @@ export const GLOSSARY: readonly { en: string; hi: string }[] = [
   { en: "TA", hi: "टीए" },
   { en: "DA", hi: "डीए" },
   { en: "HRMS", hi: "एचआरएमएस" },
+  { en: "HR", hi: "एचआर" },
   { en: "CSV", hi: "सीएसवी" },
   { en: "km", hi: "कि.मी." },
   // Terms (singular and plural forms are listed separately)
@@ -44,4 +52,19 @@ export const GLOSSARY: readonly { en: string; hi: string }[] = [
   { en: "Reports", hi: "रिपोर्ट" },
   { en: "Settings", hi: "सेटिंग्स" },
   { en: "Home", hi: "होम" },
+  { en: "Notebook", hi: "नोटबुक" },
+  { en: "Profile", hi: "प्रोफाइल" },
+  { en: "Version", hi: "वर्जन" },
+  { en: "Menu", hi: "मेन्यू" },
+  { en: "Light", hi: "लाइट" },
+  { en: "Dark", hi: "डार्क" },
+  { en: "System", hi: "सिस्टम" },
+  { en: "Account", hi: "अकाउंट" },
+  { en: "Device", hi: "डिवाइस" },
+  { en: "Admin", hi: "एडमिन" },
+  { en: "Pay", hi: "पे" },
+  { en: "Allowance", hi: "अलाउंस" },
+  { en: "Credit", hi: "क्रेडिट" },
+  { en: "Balance", hi: "बैलेंस" },
+  { en: "Export", hi: "एक्सपोर्ट" },
 ];

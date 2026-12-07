@@ -7,9 +7,12 @@ import { getRestWeekday } from "@/lib/user-settings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { getT } from "@/i18n/server";
 
 export default async function SettingsPage() {
   const userId = await requireUserId();
+  const t = await getT();
   const [pay, crExpiryDays, restWeekday] = await Promise.all([
     getPaySettings(userId),
     getCrExpiryDays(userId),
@@ -18,7 +21,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">Settings</h1>
+      <h1 className="text-2xl font-bold">{t("nav.settings")}</h1>
       <PaySettingsForm
         basicPay={pay.basicPay}
         payLevel={pay.payLevel}
@@ -32,22 +35,31 @@ export default async function SettingsPage() {
       <RestDayForm restWeekday={restWeekday} />
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardTitle className="text-base">{t("language.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-muted-foreground">{t("language.description")}</p>
+          <LanguageSwitcher />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.appearanceTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-muted-foreground">
-            Follows your device by default. Choose Light or Dark to override.
+            {t("settings.appearanceDescription")}
           </p>
           <ThemeToggle />
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Account</CardTitle>
+          <CardTitle className="text-base">{t("settings.accountTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-muted-foreground">
-            Sign out of your account on this device.
+            {t("settings.accountDescription")}
           </p>
           <SignOutButton fullWidth />
         </CardContent>

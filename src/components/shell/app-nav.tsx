@@ -16,25 +16,29 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { UserAvatar } from "@/components/user-avatar";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { isActive, isMoreActive } from "@/lib/nav-routes";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
+type NavDef = { href: string; labelKey: MessageKey; icon: LucideIcon };
 
-const mainNav: NavItem[] = [
-  { href: "/home", label: "Home", icon: Home },
-  { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/timeline", label: "Timeline", icon: Clock },
-  { href: "/claims", label: "Claims", icon: Wallet },
+const mainNav: NavDef[] = [
+  { href: "/home", labelKey: "nav.home", icon: Home },
+  { href: "/calendar", labelKey: "nav.calendar", icon: Calendar },
+  { href: "/timeline", labelKey: "nav.timeline", icon: Clock },
+  { href: "/claims", labelKey: "nav.claims", icon: Wallet },
 ];
 
 /** Secondary destinations: the sidebar lists them, the More page is their mobile home. */
-const secondaryNav: NavItem[] = [
-  { href: "/leaves", label: "Leaves", icon: Palmtree },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
-  { href: "/settings", label: "Settings", icon: Settings },
+const secondaryNav: NavDef[] = [
+  { href: "/leaves", labelKey: "nav.leaves", icon: Palmtree },
+  { href: "/reports", labelKey: "nav.reports", icon: BarChart3 },
+  { href: "/settings", labelKey: "nav.settings", icon: Settings },
 ];
 
+// Admin is English only, so its entry carries its own label instead of a catalog key.
 const adminNav: NavItem[] = [{ href: "/admin", label: "Users", icon: ShieldCheck }];
 
 function SidebarLink({ href, label, icon: Icon }: NavItem) {
@@ -71,7 +75,7 @@ function SidebarLink({ href, label, icon: Icon }: NavItem) {
 function SidebarSection({ label, items }: { label: string; items: NavItem[] }) {
   return (
     <div className="space-y-1">
-      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground [&:lang(hi)]:tracking-normal">
         {label}
       </p>
       {items.map((item) => (
@@ -89,17 +93,25 @@ type ShellUser = { name: string; email: string; image?: string | null };
  */
 export function AppSidebar({ user, isAdmin = false }: { user: ShellUser; isAdmin?: boolean }) {
   const pathname = usePathname();
+  const t = useT();
+  const labelled = (defs: NavDef[]): NavItem[] =>
+    defs.map(({ labelKey, ...rest }) => ({ ...rest, label: t(labelKey) }));
   const onProfile = isActive(pathname, "/profile");
 
   return (
     <aside
       className="hidden print:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:self-start lg:border-r lg:border-border/60 lg:bg-card/60 lg:backdrop-blur-xl"
     >
-      <Logo size="md" tagline className="px-6 pb-4 pt-6" />
+      <Logo
+        size="md"
+        tagline={t("brand.tagline")}
+        homeLabel={t("brand.homeAria")}
+        className="px-6 pb-4 pt-6"
+      />
 
-      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-6 py-4">
-        <SidebarSection label="Menu" items={mainNav} />
-        <SidebarSection label="Manage" items={secondaryNav} />
+      <nav aria-label={t("nav.main")} className="flex-1 space-y-6 overflow-y-auto px-6 py-4">
+        <SidebarSection label={t("nav.menu")} items={labelled(mainNav)} />
+        <SidebarSection label={t("nav.manage")} items={labelled(secondaryNav)} />
         {isAdmin && <SidebarSection label="Admin" items={adminNav} />}
       </nav>
 
@@ -151,18 +163,24 @@ function DockItem({
 /** Mobile dock: a floating, blurred pill pinned to the viewport above the safe area. */
 export function BottomNav() {
   const pathname = usePathname();
+  const t = useT();
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("nav.main")}
       className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md rounded-3xl border border-border/60 bg-card/80 p-1 shadow-lg shadow-black/10 backdrop-blur-xl print:hidden lg:hidden"
     >
-      {mainNav.map((item) => (
-        <DockItem key={item.href} {...item} active={isActive(pathname, item.href)} />
+      {mainNav.map(({ labelKey, ...item }) => (
+        <DockItem
+          key={item.href}
+          {...item}
+          label={t(labelKey)}
+          active={isActive(pathname, item.href)}
+        />
       ))}
       <DockItem
         href="/more"
-        label="More"
+        label={t("nav.more")}
         icon={MoreHorizontal}
         active={isMoreActive(pathname)}
       />

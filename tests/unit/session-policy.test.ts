@@ -9,7 +9,11 @@ import {
   shouldRevokeAfterFailure,
   shouldVerifyGrant,
 } from "@/lib/session-policy";
+import { en } from "@/i18n/messages/en";
+import { createTranslator } from "@/i18n/translate";
 import { loginErrorMessage } from "@/lib/login-errors";
+
+const t = createTranslator("en", en);
 
 const NOW = new Date("2026-11-20T06:00:00.000Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -61,27 +65,27 @@ describe("session policy", () => {
 
 describe("login error messages", () => {
   it("says nothing when there is no error", () => {
-    expect(loginErrorMessage(undefined)).toBeNull();
-    expect(loginErrorMessage("")).toBeNull();
+    expect(loginErrorMessage(undefined, t)).toBeNull();
+    expect(loginErrorMessage("", t)).toBeNull();
   });
 
   it("explains a cancelled sign-in and an expired link", () => {
-    expect(loginErrorMessage("access_denied")).toMatch(/cancelled/i);
-    expect(loginErrorMessage("state_mismatch")).toMatch(/expired/i);
-    expect(loginErrorMessage("please_restart_the_process")).toMatch(/expired/i);
+    expect(loginErrorMessage("access_denied", t)).toMatch(/cancelled/i);
+    expect(loginErrorMessage("state_mismatch", t)).toMatch(/expired/i);
+    expect(loginErrorMessage("please_restart_the_process", t)).toMatch(/expired/i);
   });
 
   it("knows the codes Better Auth really sends", () => {
     for (const code of ["state_invalid", "state_not_found", "state_security_mismatch"]) {
-      expect(loginErrorMessage(code)).toMatch(/expired/i);
+      expect(loginErrorMessage(code, t)).toMatch(/expired/i);
     }
     for (const code of ["unable_to_link_account", "account_already_linked_to_different_user"]) {
-      expect(loginErrorMessage(code)).toMatch(/another sign-in method/i);
+      expect(loginErrorMessage(code, t)).toMatch(/another sign-in method/i);
     }
   });
 
   it("falls back to a generic message and never echoes the raw code", () => {
-    const msg = loginErrorMessage("<script>weird</script>");
+    const msg = loginErrorMessage("<script>weird</script>", t);
     expect(msg).toMatch(/try again/i);
     expect(msg).not.toContain("script");
   });

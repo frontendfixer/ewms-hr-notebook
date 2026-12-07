@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES, intlLocale, isLocale, negotiateLocale } from "@/i18n/config";
-import { ALLOWED_LATIN, GLOSSARY } from "@/i18n/glossary";
+import { ALLOWED_LATIN, GLOSSARY, GLOSSARY_EXEMPT_KEYS } from "@/i18n/glossary";
 import { en } from "@/i18n/messages/en";
 import { hi } from "@/i18n/messages/hi";
 import { createTranslator, placeholdersOf, type Message, type Messages } from "@/i18n/translate";
+import { loginErrorMessage } from "@/lib/login-errors";
 import { formatCurrency, formatDate, formatDayWithWeekday } from "@/lib/utils";
 
 const formsOf = (message: Message) =>
@@ -57,15 +58,29 @@ describe("message catalogs", () => {
   });
 
   it("spells glossary terms the glossary way wherever English uses them", () => {
-    const uses = (text: string, term: string) =>
-      new RegExp(`(?<![A-Za-z])${term}(?![A-Za-z])`).test(text);
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Abbreviations (CR, CL, TA ...) are matched exactly; ordinary terms ignoring case, with an
+    // optional plural "s". Hindi must have the glossary spelling as a whole word, so क्लेम्स
+    // does not satisfy क्लेम.
+    const usedIn = (english: string, term: string) =>
+      new RegExp(
+        `(?<![A-Za-z])${escape(term)}${term === term.toUpperCase() ? "" : "s?"}(?![A-Za-z])`,
+        term === term.toUpperCase() ? "" : "i",
+      ).test(english);
+    const hasWord = (hindi: string, term: string) =>
+      new RegExp(`(?<![\\p{L}\\p{M}])${escape(term)}(?![\\p{L}\\p{M}])`, "u").test(hindi);
     for (const [key, message] of Object.entries(en) as [keyof typeof en, Message][]) {
+      if (GLOSSARY_EXEMPT_KEYS.has(key)) continue;
       const formsEn = formsOf(message);
       const formsHi = formsOf(hi[key]);
       formsEn.forEach((english, i) => {
         for (const term of GLOSSARY) {
-          if (uses(english, term.en)) {
-            expect(formsHi[i], `hi:${key} should contain "${term.hi}" for "${term.en}"`).toContain(term.hi);
+          // {placeholder} names are code, not English words.
+          if (usedIn(english.replace(/\{\w+\}/g, ""), term.en)) {
+            expect(
+              hasWord(formsHi[i], term.hi),
+              `hi:${key} should contain the word "${term.hi}" for "${term.en}"`,
+            ).toBe(true);
           }
         }
       });
@@ -179,5 +194,29 @@ describe("locale-aware formatting", () => {
     expect(formatDate(day, "hi")).toMatch(/^7 \S+ 2026$/);
     expect(formatDate(day, "hi")).toMatch(/[ऀ-ॿ]/);
     expect(formatCurrency(125000, "hi")).toBe("₹1,25,000");
+  });
+});
+
+describe("login error messages in both languages", () => {
+  const expectedKey = {
+    access_denied: "login.error.cancelled",
+    state_mismatch: "login.error.expired",
+    please_restart_the_process: "login.error.expired",
+    banned_user: "login.error.suspended",
+    account_not_linked: "login.error.linked",
+    something_unknown: "login.error.default",
+  } as const;
+
+  it("map each cause to its own message, in both languages, without echoing the raw code", () => {
+    for (const locale of LOCALES) {
+      const t = createTranslator(locale, catalogs[locale]);
+      for (const [code, key] of Object.entries(expectedKey)) {
+        const message = loginErrorMessage(code, t);
+        expect(message, `${locale}:${code}`).toBe(t(key));
+        expect(message, `${locale}:${code}`).not.toContain(code);
+      }
+    }
+    const tHi = createTranslator("hi", hi);
+    expect(loginErrorMessage("access_denied", tHi)).toMatch(/[\u0900-\u097F]/);
   });
 });

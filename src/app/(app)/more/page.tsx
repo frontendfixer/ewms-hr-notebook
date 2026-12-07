@@ -4,6 +4,7 @@ import { getSession, requireUserId } from "@/lib/auth-server";
 import { APP_COMMIT, APP_VERSION_LABEL } from "@/lib/app-version";
 import { isAdminRole } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { feedService } from "@/lib/services/feed-service";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LogoGlyph } from "@/components/brand/logo";
@@ -45,6 +46,7 @@ function MoreRow({
 
 export default async function MorePage() {
   const userId = await requireUserId();
+  const t = await getT();
   const isAdmin = isAdminRole((await getSession())?.user.role);
   const [user, balances] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, include: { profile: true } }),
@@ -57,9 +59,9 @@ export default async function MorePage() {
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-3">
-      <h1 className="px-1 text-lg font-semibold leading-tight">More</h1>
+      <h1 className="px-1 text-lg font-semibold leading-tight">{t("nav.more")}</h1>
 
-      <Link href="/profile" aria-label={`Profile: ${user.name}`} className="block">
+      <Link href="/profile" aria-label={t("more.profileAria", { name: user.name })} className="block">
         <Card className="flex min-h-16 items-center gap-3 p-3 transition-colors hover:bg-accent/60 active:bg-accent">
           <UserAvatar name={user.name} image={user.image} size="md" />
           <span className="min-w-0 flex-1">
@@ -73,20 +75,25 @@ export default async function MorePage() {
       <Card className="divide-y divide-border/60 overflow-hidden">
         <MoreRow
           href="/leaves"
-          label="Leaves & CR"
-          desc={`CL ${days(balances.clBalance)} · LAP ${days(balances.lapBalance)} · LHAP ${days(balances.lhapBalance)} · CR ${days(balances.crBalance)}`}
+          label={t("more.leavesTitle")}
+          desc={t("more.balances", {
+            cl: days(balances.clBalance),
+            lap: days(balances.lapBalance),
+            lhap: days(balances.lhapBalance),
+            cr: days(balances.crBalance),
+          })}
           icon={Palmtree}
         />
         <MoreRow
           href="/reports"
-          label="Reports"
-          desc="Insights and CSV export"
+          label={t("nav.reports")}
+          desc={t("more.reportsDesc")}
           icon={BarChart3}
         />
         <MoreRow
           href="/settings"
-          label="Settings"
-          desc="Pay, allowances, holidays, appearance"
+          label={t("nav.settings")}
+          desc={t("more.settingsDesc")}
           icon={Settings}
         />
         {isAdmin && (
@@ -104,13 +111,13 @@ export default async function MorePage() {
 
       <p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-muted-foreground">
         <LogoGlyph className="h-4 w-4 text-primary" />
-        EWMS · Personal HR Notebook
+        {t("more.footer", { tagline: t("brand.tagline") })}
       </p>
       <p
         className="text-center text-xs tabular-nums text-muted-foreground"
-        title={APP_COMMIT ? `Build ${APP_COMMIT}` : undefined}
+        title={APP_COMMIT ? t("more.build", { commit: APP_COMMIT }) : undefined}
       >
-        Version {APP_VERSION_LABEL}
+        {t("more.version", { version: APP_VERSION_LABEL })}
       </p>
     </div>
   );
