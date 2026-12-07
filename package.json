@@ -33,7 +33,7 @@
     "dotenv": "^18.0.9",
     "lucide-react": "^1.67.0",
     "mariadb": "^3.5.4",
-    "next": "16.4.4",
+    "next": "16.5.1",
     "next-themes": "^0.4.6",
     "react": "19.3.1",
     "react-day-picker": "^10.0.2",

@@ -26,6 +26,9 @@ const commit = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  experimental: {
+    agentUpgrade: "security",
+  },
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_APP_COMMIT: commit,
