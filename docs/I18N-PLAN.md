@@ -75,7 +75,7 @@ src/i18n/
   `Intl.PluralRules(locale)` from a `count` param. (In Hindi 0 and 1 are both "one".)
 - **Locale resolution order**: `locale` cookie → `Accept-Language` (ranked by q-value and header order,
   so `en-IN,hi;q=0.9` is English) → `en`. Reading never writes; only the language picker sets the
-  cookie (1 year, `SameSite=Lax`, path `/`, `Secure` in production).
+  cookie (1 year, `httpOnly`, `SameSite=Lax`, path `/`, `Secure` in production). Switching language also clears the service worker's runtime page caches (they hold pages in the old language), only when the language actually changes.
 - **Server components** call `const t = await getT()`. **Client components** use `useT()` from a provider
   mounted in `Providers`, fed the active locale's messages by the root layout. Only the active
   language's messages are sent to the client.
@@ -97,7 +97,7 @@ src/i18n/
   - the admin layout wraps its content in `lang="en"`, and the admin dialog (portalled to `<body>`, outside
     that wrapper) sets `lang="en"` itself;
   - D1 covers admin-owned screens. Global app chrome that is not part of the admin screens (the "update
-    available" prompt in `Providers`) follows the user's language.
+    available" prompt in `Providers`, once Phase 4f translates it) follows the user's language.
 - **Guardrail tests** (`tests/unit/i18n.test.ts`):
   1. `hi` and `en` have identical keys, the same shape (string vs one/other) and the same `{param}` set
      per key, checked plural form by plural form;
@@ -147,16 +147,16 @@ phases with no visible change are `chore`/`refactor`; phases a user can see are 
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | **0. Plan**                          | This document and the glossary.                                                                                                                                                                                                                                                        | `docs(i18n)`  |
 | **1. Foundation**                    | `src/i18n/*`, typed `en`/`hi` message files (seeded with nav and common strings), `getT`/`useT`, provider in `Providers`, `<html lang>`, Devanagari font, locale-aware formatters, admin lint rule, guardrail tests. English output is visually identical (same text and layout; only a font class and font CSS are added).                                 | `chore(i18n)` |
-| **2. Language switch + first slice** | Language picker in Settings and on the login page (server action sets the cookie, then refresh). Hindi for the shell: sidebar, bottom nav, FAB, command palette, More page, theme toggle. **Checkpoint: native-speaker review of the Hindi before continuing.**                        | `feat(i18n)`  |
+| **2. Language switch + first slice** | Language picker in Settings and on the login page (a server action sets the cookie, then the page refreshes). Hindi for the shell (sidebar, bottom nav, quick-add button, search, theme toggle, More page, sign-out dialogs) **and the login screen**, since it carries the picker. Brand pieces take their text from the caller. **Checkpoint: native-speaker review of the Hindi before continuing.** | `feat(i18n)`  |
 | **3. Lib-level strings**             | Inject `t` into `leave-types`, `leave-hrms`, `design-tokens` labels, `rest-day`, `event-summary`, `event-card-display`, `claim-summary`, `report-summary`. Stop reading `event.title` for display (D6); map `dayLabel` to a weekday key. Update the unit tests to run in both locales. | `feat(i18n)`  |
 | **4a. Home**                         | Home page, summary card, feed widgets.                                                                                                                                                                                                                                                 | `feat(i18n)`  |
 | **4b. Add flows**                    | CR, leave wizard, night duty, travel forms and allowance previews.                                                                                                                                                                                                                     | `feat(i18n)`  |
 | **4c. Records**                      | Timeline, records, event detail/edit, calendar, filters, search.                                                                                                                                                                                                                       | `feat(i18n)`  |
 | **4d. Claims**                       | Claims overview, settlement rows, status timeline.                                                                                                                                                                                                                                     | `feat(i18n)`  |
 | **4e. Reports**                      | Reports, insights, report blocks.                                                                                                                                                                                                                                                      | `feat(i18n)`  |
-| **4f. Account screens**              | Leaves, settings, holidays, profile, onboarding, login, offline (bilingual), update prompt.                                                                                                                                                                                            | `feat(i18n)`  |
+| **4f. Account screens**              | Leaves, settings, holidays, profile, onboarding, offline (bilingual), update prompt. (The login screen moved into Phase 2.)                                                                                                                                                                                            | `feat(i18n)`  |
 | **5. Messages from the server**      | Toasts, `ActionResult` errors, Zod schema messages (schemas become `makeSchemas(t)` or return message keys translated by the client).                                                                                                                                                  | `feat(i18n)`  |
-| **6. QA and hardening**              | Visual pass at 360px width in Hindi (truncation, line height), dark mode, print, offline page; real-DB end-to-end run (throwaway MySQL, signed session) switching language and walking each flow; update `README` and `docs/UX-SPEC.md`; final glossary audit.                         | `docs`/`fix`  |
+| **6. QA and hardening**              | Visual pass at 360px width in Hindi (truncation, line height), dark mode, print, offline page; real-DB end-to-end run (throwaway MySQL, signed session) switching language and walking each flow; update `README` and `docs/UX-SPEC.md`; final glossary audit; automate the offline-language check (production build, service worker active, switch language, stop the server, reload: no page may come back in the old language; verified by hand in Phase 2).                         | `docs`/`fix`  |
 
 Planned improvement for Phase 3: type placeholders per key (make `en` `as const` and derive the param
 names), so a missing `{count}` is a compile error instead of showing up on screen.
@@ -235,7 +235,8 @@ before that person's time is spent.
 - [x] Phase 0: plan and glossary
 - [x] Phase 1: foundation (on branch `feat/hindi-i18n`)
   - [x] Phase 1 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged and fixed (see PR notes below)
-- [ ] Phase 2: language switch + shell (+ council check)
+- [x] Phase 2: language switch + shell + login screen (on branch `feat/hindi-i18n`)
+  - [x] Phase 2 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings fixed (see below)
 - [ ] Phase 3: lib-level strings (+ council check)
 - [ ] Phase 4a–4f: screens (+ council check)
 - [ ] Phase 5: server messages (+ council check)
@@ -256,3 +257,23 @@ instead); making global app chrome (update prompt, toasts) English inside admin 
 screens); adding the `server-only` package (`next/headers` already blocks client imports).
 
 Left for the native-speaker review: the Hindi choices recorded in `docs/I18N-GLOSSARY.md`.
+
+### Phase 2 council outcome
+
+Fixed: a failed language switch no longer reaches an error boundary (inline, translated error and retry);
+the switcher records an explicit choice of the language already shown, drops `router.refresh()` (Next
+re-renders when an action writes a cookie) and uses `aria-disabled` so focus stays put; switching language
+clears the service worker's runtime page caches (checked on a production build: stale English page copies
+were in the cache before the switch and gone after, and with the server stopped nothing came back in the old
+language), and only when the language really changes; logo link and build tooltip are translated;
+glossary matcher ignores case, allows plurals, matches Hindi as whole words and ignores `{placeholder}`
+names, with new terms (Pay, Allowance, Credit, Balance, Export, Admin, Light, Dark, System, Account,
+Device); `setLocale` has tests; Hindi wording tightened (consistent निजी, "फिर से कोशिश करें", plain Hindi for
+Manage/Insights/holidays, no nuqta rule); the Settings heading, theme and account cards are translated now
+so the page does not mix languages next to the Language card; sidebar headings keep Devanagari letter-spacing
+normal.
+
+Declined: none of the findings. One wording choice kept: `login.subtitle` stays close to the English
+("आपकी निजी भारतीय रेल एचआर नोटबुक") rather than a rewrite that changed its meaning.
+
+Left for the native-speaker review: the Hindi strings added in Phase 2 (see the glossary's review notes).

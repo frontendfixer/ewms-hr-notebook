@@ -19,6 +19,7 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | TA | टीए | Travel allowance |
 | DA | डीए | Dearness allowance |
 | HRMS | एचआरएमएस | |
+| HR | एचआर | |
 
 ## Terms
 
@@ -44,6 +45,19 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | Reports | रिपोर्ट |
 | Settings | सेटिंग्स |
 | Home | होम |
+| Menu | मेन्यू |
+| Notebook | नोटबुक |
+| Profile | प्रोफाइल |
+| Version | वर्जन |
+| Light / Dark / System (theme) | लाइट / डार्क / सिस्टम |
+| Account | अकाउंट |
+| Device | डिवाइस |
+| Admin | एडमिन |
+| Pay | पे |
+| Allowance | अलाउंस |
+| Credit | क्रेडिट |
+| Balance | बैलेंस |
+| Export | एक्सपोर्ट |
 
 ## Stays in Latin (not transliterated)
 
@@ -56,6 +70,12 @@ Also transliterated rather than left in Latin: `CSV` → सीएसवी, `km
 
 Hindi drops the English plural `-s` on borrowed words: one spelling for singular and plural
 (क्लेम, रिपोर्ट, लीव). The one exception is **सेटिंग्स**, the established form on Indian phones.
+
+## Spelling
+
+No nuqta: सिर्फ, फोटो, खत्म, मंजूरी, ज्यादा, प्रोफाइल, वर्जन. "Try again" is always "फिर से कोशिश करें".
+"Insights" is plain Hindi (आँकड़े), and "holidays" is छुट्टियाँ: neither is railway jargon. "Manage" as a
+section heading is प्रबंधन (an ordinary UI word, so plain Hindi).
 
 ## UI words: one rule
 
@@ -70,5 +90,5 @@ Names come from `Intl` with the `hi-IN-u-nu-latn` locale (Devanagari names, Lati
 
 ## For the native-speaker review
 
-- `nav.more` is "अधिक" ("और" alone reads as "and"); "अन्य" and "ज़्यादा" are alternatives.
+- `nav.more` is "अधिक" ("और" alone reads as "and"); "अन्य" and "ज्यादा" are alternatives.
 - Confirm the plural rule above, the UI-verb rule, and मासिक बिल.
