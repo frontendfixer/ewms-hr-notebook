@@ -242,7 +242,9 @@ describe("today and holidays", () => {
     // Regression: "कल Republic Day" in a Hindi sentence. The app inserts these three names itself.
     const tomorrow = new Date("2026-12-08T00:00:00Z");
     expect(holidayText("Republic Day", tomorrow, HI, NOW)).toBe("कल गणतंत्र दिवस");
-    expect(holidayText("independence day ", tomorrow, HI, NOW)).toBe("कल स्वतंत्रता दिवस");
+    expect(holidayText("Independence Day", tomorrow, HI, NOW)).toBe("कल स्वतंत्रता दिवस");
+    // Only the spelling the app stores: a name typed in another case is the user's own text.
+    expect(holidayText("independence day", tomorrow, HI, NOW)).toBe("कल independence day");
     expect(holidayText("Gandhi Jayanti", tomorrow, HI, NOW)).toBe("कल गांधी जयंती");
     expect(holidayText("Republic Day", tomorrow, EN, NOW)).toBe("Republic Day tomorrow");
     // Custom names, in any script, are the user's own text.

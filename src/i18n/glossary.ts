@@ -11,7 +11,12 @@ export const ALLOWED_LATIN: readonly string[] = ["EWMS", "Google"];
  * Hindi need not contain the term (e.g. "Leave blank" is not the leave type). Keep this short and
  * say why next to each key.
  */
-export const GLOSSARY_EXEMPT_KEYS: ReadonlySet<string> = new Set<string>([]);
+export const GLOSSARY_EXEMPT_KEYS: ReadonlySet<string> = new Set<string>([
+  // "Leave blank": the verb, not the leave type.
+  "settings.pay.daHint",
+  "settings.pay.daHintCurrent",
+  "settings.pay.taOverrideHint",
+]);
 
 export const GLOSSARY: readonly { en: string; hi: string }[] = [
   // Abbreviations
@@ -26,7 +31,10 @@ export const GLOSSARY: readonly { en: string; hi: string }[] = [
   { en: "TA", hi: "टीए" },
   { en: "DA", hi: "डीए" },
   { en: "NDA", hi: "एनडीए" },
+  { en: "MACP", hi: "एमएसीपी" },
   { en: "HRMS", hi: "एचआरएमएस" },
+  { en: "CO7", hi: "सीओ7" },
+  { en: "UTR", hi: "यूटीआर" },
   { en: "HR", hi: "एचआर" },
   { en: "CSV", hi: "सीएसवी" },
   { en: "km", hi: "कि.मी." },

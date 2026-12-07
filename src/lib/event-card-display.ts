@@ -95,6 +95,14 @@ function periodLabel(key: string, { t }: I18n): string {
   return half ? t(`ledger.period.H${half[2] as "1" | "2"}`, { year: half[1] }) : key;
 }
 
+/** A bill's year and month are usable: whole numbers in a range `Intl` can format. */
+export function validBillMonth(year: unknown, month: unknown): year is number {
+  return (
+    typeof year === "number" && Number.isInteger(year) && year >= 1900 && year <= 2200 &&
+    typeof month === "number" && Number.isInteger(month) && month >= 1 && month <= 12
+  );
+}
+
 /**
  * What kind of day a CR was earned on. The stored label is English: a weekday ("Sunday"), "Rest day",
  * "Working day", or a holiday's name (the national holidays are translated; a custom name stays as the user wrote it).
@@ -152,8 +160,8 @@ function systemHeadline(input: EventCardInput, i18n: I18n): string | null {
     }
     case "MONTHLY_CLAIM_SETTLEMENT": {
       if (input.domain !== "NIGHT_DUTY" && input.domain !== "TRAVEL") return null;
-      if (!p.year || !p.month) return null;
-      const month = monthLabel({ year: p.year, month: p.month }, locale);
+      if (!validBillMonth(p.year, p.month)) return null;
+      const month = monthLabel({ year: p.year, month: p.month as number }, locale);
       return t(`settlement.title.${input.domain}`, { month });
     }
     case "LEAVE_LEDGER_ADJUSTMENT": {
@@ -183,7 +191,6 @@ function systemHeadline(input: EventCardInput, i18n: I18n): string | null {
   }
 }
 
-/** The headline of an entry the timeline has no dedicated row for (search results, claim steps). */
 /** Entries the app writes itself: when their headline cannot be built they show their title, not a domain card. */
 const SYSTEM_TYPES = new Set([
   "STATUS_CHANGED",
@@ -196,6 +203,7 @@ const SYSTEM_TYPES = new Set([
   "CR_CONSUMED",
 ]);
 
+/** The headline of an entry the timeline has no dedicated row for (search results, claim steps). */
 export function formatEventCardDisplay(
   input: EventCardInput,
   i18n: I18n,

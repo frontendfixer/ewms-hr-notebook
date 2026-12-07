@@ -3,7 +3,7 @@
 import * as React from "react";
 import { CalendarIcon } from "lucide-react";
 import { type DateRange } from "react-day-picker";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, type CalendarProps } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -39,6 +39,12 @@ type DateRangePickerProps = {
    * Set false to keep open until Done is tapped.
    */
   closeOnSelect?: boolean;
+  /** Text of the button that closes the popover when `closeOnSelect` is false. */
+  doneLabel?: string;
+  /** How the chosen range reads on the button. Defaults to English "3 Dec 2026 – 5 Dec 2026". */
+  formatRange?: (from: Date, to: Date | undefined) => string;
+  /** `react-day-picker` locale for month and weekday names and the calendar's accessible labels. */
+  calendarLocale?: CalendarProps["locale"];
 };
 
 function toRange(start: string, end: string): DateRange | undefined {
@@ -65,6 +71,9 @@ export function DateRangePicker({
   fromYear = 1990,
   toYear = new Date().getFullYear() + 2,
   closeOnSelect,
+  doneLabel = "Done",
+  formatRange = formatDisplayDateRange,
+  calendarLocale,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [start, setStart] = React.useState(defaultStart);
@@ -116,7 +125,7 @@ export function DateRangePicker({
         >
           <CalendarIcon className="mr-2 h-4 w-4 shrink-0 opacity-60" />
           {range?.from
-            ? formatDisplayDateRange(range.from, range.to)
+            ? formatRange(range.from, range.to)
             : placeholder}
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
@@ -126,6 +135,8 @@ export function DateRangePicker({
             onSelect={applyRange}
             defaultMonth={range?.from}
             numberOfMonths={1}
+            locale={calendarLocale}
+            numerals="latn"
             captionLayout="dropdown"
             startMonth={new Date(fromYear, 0)}
             endMonth={new Date(toYear, 11)}
@@ -139,7 +150,7 @@ export function DateRangePicker({
                 className="w-full"
                 onClick={() => setOpen(false)}
               >
-                Done
+                {doneLabel}
               </Button>
             </div>
           )}

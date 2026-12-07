@@ -3,6 +3,7 @@
 // in the active language. Pure: no database, no React, so both languages can be unit tested.
 import type { I18n } from "@/i18n/translate";
 import { settlementLabel } from "@/lib/claim-summary";
+import { validBillMonth } from "@/lib/event-card-display";
 import { domainLabel } from "@/lib/design-tokens";
 import { holidayName } from "@/lib/holiday-names";
 import { summarizeEvent, type SummaryEvent } from "@/lib/event-summary";
@@ -39,12 +40,7 @@ export type ReminderView = {
 
 const CORRELATION_MONTH = /^claim-settlement:[A-Z_]+:(\d{4})-(\d{2})$/;
 
-function validMonth(year: unknown, month: unknown): year is number {
-  return (
-    typeof year === "number" && Number.isInteger(year) && year >= 1900 && year <= 2200 &&
-    typeof month === "number" && Number.isInteger(month) && month >= 1 && month <= 12
-  );
-}
+const validMonth = validBillMonth;
 
 /**
  * A bill's reference. The month comes from its payload; if that is missing or out of range, from the
