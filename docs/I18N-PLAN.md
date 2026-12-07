@@ -252,7 +252,14 @@ before that person's time is spent.
   - [x] Phase 2 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings fixed (see below)
 - [x] Phase 3: lib-level strings (on branch `feat/hindi-i18n`)
   - [x] Phase 3 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
-- [ ] Phase 4a–4f: screens (+ council check)
+- [ ] Phase 4: screens, one PR each (+ council check)
+  - [x] 4a Home: page, summary card, feed widgets (on branch `feat/hindi-i18n`)
+    - [x] 4a council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
+  - [ ] 4b Add flows
+  - [ ] 4c Records
+  - [ ] 4d Claims
+  - [ ] 4e Reports
+  - [ ] 4f Account screens
 - [ ] Phase 5: server messages (+ council check)
 - [ ] Phase 6: QA and hardening (+ council check)
 
@@ -320,4 +327,49 @@ Declined, with reason:
 Flagged, left for Phase 4: English page chrome on the screens that now show Hindi rows: claims overview and
 detail text, forms, report blocks, the event detail heading and "Related" titles, "Billed monthly in …",
 calendar grid, month title and aria labels (date-fns, Phase 4c), the `/leaves` headings and CR-credit list,
-home ("Needs attention" lists stored titles such as "Paternity leave leave — …"), `LeaveRow.type` in report rows.
+home ("Needs attention" lists stored titles such as "Paternity leave leave — …": done in Phase 4a), `LeaveRow.type` in report rows.
+
+### Phase 4a council outcome
+
+What changed: the feed service returns facts (reminder kind, counts, dates, the entry), and the pure
+`src/lib/feed-text.ts` words them as whole messages. Home never shows a stored `title`: reminders, the
+"and N more" line, bill names and recent activity are built from the entries (`summarizeEvent`,
+`settlementLabel`). The three national holidays the app adds are translated by `src/lib/holiday-names.ts`.
+
+Fixed:
+- `/api/feed` had silently changed shape (and now carried payloads and remarks). It has an explicit
+  serializer (`src/lib/feed-api.ts`) that keeps `title`/`body`/`action`, worded in the user's language, and
+  leaves payloads and remarks out; README updated; contract test.
+- National holidays the app inserts ("Republic Day", ...) showed in English on Hindi Home and in CR day
+  labels. They now read गणतंत्र दिवस / स्वतंत्रता दिवस / गांधी जयंती. Custom names are untouched.
+- A bill whose payload month was missing showed its stored English title, and an out-of-range year
+  (`year: 1e9`) threw a `RangeError` that would take Home down. The month is now validated (1900-2200,
+  1-12), recovered from the bill's correlation id if the payload lacks it, and a bill with no month at all is
+  named by its kind ("ट्रैवल"); only an unknown kind shows the stored title.
+- One request clock: Home passes the same `now` to the feed (holiday selection and CR days) and to the
+  greeting and date. The CR reminder counts calendar days in India, like the timeline's CR pill, so the two
+  screens no longer disagree by a day.
+- Reminder React keys follow the entity (credit or bill id) instead of the row's position.
+- A balance of 1 reads "1 day" for screen readers; the first-run "Night duty" tile matches the summary card
+  (it had become "Night Duty"); the summary card's "CR earned" has its own key; a blank user name greets
+  without a dangling comma (own regression test).
+- Hindi: "अभी {amount} का क्लेम बाकी है" instead of "{amount} क्लेम करने बाकी"; the glossary's nuqta rule is
+  stated precisely (ज़/फ़ become ज/फ; ड़ and ढ़ are ordinary letters).
+- Tests: plural forms of the summary messages for 0/1/2 in both languages, IST year-end day maths, the
+  bill/holiday/key cases above, and wording of the test names and comments.
+
+Declined, with reason:
+- Moving "this month" (the summary card, `insights.month`, the unbilled-bill cutoff) to the India calendar: the
+  services compare against dates created with the server's calendar (`new Date(year, month - 1, 1)`), so
+  changing one side would make the label disagree with the numbers beside it. Left for the Reports
+  phase (4e) and the QA pass (6), which should fix the whole chain at once.
+- Changing "जोड़ें" (also used in Phase 2's "जल्दी जोड़ें"): ड़ is an ordinary Hindi letter, so the rule was
+  clarified instead.
+- Changing the tab labels to "यह महीना / यह साल" and "समाप्त" to "खत्म": judgement calls, listed for the
+  native-speaker review rather than changed on a reviewer's preference.
+- Computing the summary card's month name on the server to avoid any hydration doubt: `Intl` month names are
+  identical in Node and browsers, and the page was walked in a real browser without a mismatch warning.
+
+Flagged for later phases: holiday names on the holidays screen should use `holidayName` (4f); the Insights
+page still shows the English `monthLabel` (4e); a holiday typed by the user with exactly a national holiday's
+English name also reads in Hindi (documented in `holiday-names.ts`).

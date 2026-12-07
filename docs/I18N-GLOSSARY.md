@@ -62,6 +62,7 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | Admin | एडमिन |
 | Pay | पे |
 | Allowance | अलाउंस |
+| Daily allowance | डेली अलाउंस |
 | Credit | क्रेडिट |
 | Balance | बैलेंस |
 | Export | एक्सपोर्ट |
@@ -80,7 +81,7 @@ Hindi drops the English plural `-s` on borrowed words: one spelling for singular
 
 ## Spelling
 
-No nuqta: सिर्फ, फोटो, खत्म, मंजूरी, ज्यादा, प्रोफाइल, वर्जन. "Try again" is always "फिर से कोशिश करें".
+No nuqta on borrowed sounds: सिर्फ, फोटो, खत्म, मंजूरी, ज्यादा, प्रोफाइल, वर्जन (ज़ and फ़ become ज and फ). ड़ and ढ़ are ordinary Hindi letters and stay: जोड़ें. "Try again" is always "फिर से कोशिश करें".
 "Insights" is plain Hindi (आँकड़े), and "holidays" is छुट्टियाँ: neither is railway jargon. "Manage" as a
 section heading is प्रबंधन (an ordinary UI word, so plain Hindi).
 
@@ -109,3 +110,17 @@ Please check these Hindi choices:
 - CR: "सीआर मिला", "कार्य दिवस" vs "रेस्ट डे", "{left} बाकी", "समाप्ति: {date}", "{date} को लीव अप्लाई की", "लीव अप्लाई नहीं की".
 - Half days "फर्स्ट हाफ" / "सेकंड हाफ"; durations "7 घं. 30 मि."; "एंट्री"; "स्थिति →"; "{time} बजे रवाना".
 - रद्द is used for both Cancel and Voided; check it reads clearly in both places.
+
+### Phase 4a (Home)
+
+Please check these Hindi choices:
+- Greetings: सुप्रभात / नमस्कार (afternoon) / शुभ संध्या, and the no-name forms without the comma.
+- "Claims due" is "बकाया क्लेम" and "All settled" is "सब चुकता" (Phase 3's "बिना भुगतान वाले क्लेम" is the other candidate for unpaid claims). "{amount} क्लेम बाकी" is "claims pending"; "अभी {amount} का क्लेम बाकी है" is "{amount} to claim".
+- The summary tabs are "इस महीने" / "इस साल" (alternative as standalone tab names: "यह महीना" / "यह साल"). CR expiry says "समाप्त हो रहा है" (everyday alternative: "खत्म हो रहा है"; Phase 3 also uses समाप्त).
+- National holidays the app adds are shown as गणतंत्र दिवस / स्वतंत्रता दिवस / गांधी जयंती (plain Hindi, not transliterated: these are names, not railway terms).
+- Section heading "Needs attention" is "ध्यान दें" (an instruction rather than a noun); "Recent activity" is "हाल की गतिविधि".
+- Reminders: "{count} लीव अभी एचआरएमएस में अप्लाई नहीं हुई/हुईं" (leave treated as feminine, as in "लीव अप्लाई की"), "{count} लीव के एचआरएमएस में पास होने का इंतजार है", "{date} का सीआर {count} दिन में समाप्त हो रहा है", "{bill} का भुगतान बाकी है", "{bill} का बिल अभी नहीं बना", "{bill} में कम भुगतान मिला", "{amount} क्लेम करने बाकी", "{amount} नहीं मिले". Buttons: इस्तेमाल करें (Use It), देखें (Review), स्थिति अपडेट करें (Update Status), खोलें (Open).
+- Holiday line: "आज / कल {name}", "{days} दिन में {name}", "{date} को {name}".
+- Summary card: "{n} एंट्री" for "records" (matches the timeline's एंट्री), "{n} रेस्ट डे पर काम", "{avg} नाइट ड्यूटी/माह", "सबसे ज्यादा ट्रैवल: {place} ({n}×)", "सारांश की अवधि" (the tab list's accessible name).
+- Month and weekday abbreviations come from ICU (नव॰, दिस॰, अक्टू॰); confirm they read well.
+- New glossary term: Daily allowance → डेली अलाउंस.
