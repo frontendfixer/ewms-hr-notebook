@@ -3,9 +3,13 @@ import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-server";
 import { LogoTile } from "@/components/brand/logo";
 import { SessionKeepAlive } from "@/components/auth/session-keep-alive";
+import { EnglishOnly } from "@/components/english-only";
 
 export const metadata = { title: "Admin" };
 
+// Admin is English only, whatever language the rest of the app is in: <EnglishOnly> pins the
+// translation context and `lang`, and an ESLint rule (eslint.config.mjs) keeps `i18n` out of the
+// admin files and the shared pieces they use.
 // The check here is for the response status, not for security: the page's
 // loading.tsx makes it stream, and a notFound() or redirect() thrown inside the
 // stream arrives after a 200 has been sent. Running it above that boundary keeps
@@ -14,7 +18,7 @@ export const metadata = { title: "Admin" };
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
   return (
-    <div className="min-h-dvh overflow-x-clip [--admin-bar:3.5rem]">
+    <EnglishOnly className="min-h-dvh overflow-x-clip [--admin-bar:3.5rem]">
       <SessionKeepAlive email={admin.email} />
       {/* Fixed height, so the page's sticky search can sit right under it. */}
       <header className="sticky top-0 z-30 h-[calc(var(--admin-bar)+env(safe-area-inset-top))] border-b border-border/60 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -33,6 +37,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-16 pt-4 lg:px-6 lg:pt-6">
         {children}
       </main>
-    </div>
+    </EnglishOnly>
   );
 }
