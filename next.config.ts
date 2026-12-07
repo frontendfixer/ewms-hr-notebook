@@ -19,7 +19,7 @@ const withSerwist = withSerwistInit({
   disable: process.env.NODE_ENV === "development",
 });
 
-// The version lives in package.json, which CI bumps on every merge to main.
+// The version lives in package.json, which the release job in CI updates from Conventional Commits.
 const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
 // Railway and GitHub Actions both expose the commit being built.
 const commit = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 7);
