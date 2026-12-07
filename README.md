@@ -139,9 +139,34 @@ The schema is applied with `prisma db push`, not migrations (`prisma/migrations`
 Actions return `{ ok: true } | { ok: false, error }` instead of throwing: Next.js
 hides thrown messages in production builds.
 
-### Versioning
+### Versioning and commit messages
 
-`package.json` holds the app version. When a change lands on `main` and passes lint, tests and the build, the `release` job in `.github/workflows/ci.yml` bumps it, commits `chore(release): vX.Y.Z` straight to `main` and tags it. The bump is a patch by default; put `#minor` or `#major` in the merge commit message (a PR title is enough) for a bigger one. The version is inlined at build time by `next.config.ts` and shown on **More**, the sign-in/setup footer and `GET /api/health`. This needs `main` to accept pushes from GitHub Actions (no branch protection that blocks it). Railway deploys the merge and then the bump commit, so the final deploy carries the new number.
+The app version is [semver](https://semver.org) and is derived from [Conventional Commits](https://www.conventionalcommits.org). Every change lands on `main` as a squash merge, and **the PR title is the commit message**, so write the title like a commit: `type(scope): summary`.
+
+| Title | Version bump |
+| --- | --- |
+| `feat: ...` | minor (0.**2**.0) |
+| `fix: ...`, `perf: ...`, `revert: ...` | patch (0.2.**1**) |
+| any type with `!` (`feat!: ...`) or a `BREAKING CHANGE:` footer | minor too (see "Major releases") |
+| `docs`, `chore`, `ci`, `test`, `style`, `refactor`, `build` | no release |
+
+Breaking changes are still called out in the changelog; they just don't bump the major on their own.
+
+- **Checked in three places.** A `commit-msg` hook (husky + commitlint, installed by `bun install`) checks local commits, the `PR title` workflow checks PR titles, and the repo only allows squash merges whose commit title is the PR title. Rules live in `commitlint.config.mjs`.
+- **Releasing is automatic.** When a change lands on `main` and passes lint, tests and the build, the `release` job in `.github/workflows/ci.yml` runs [semantic-release](https://semantic-release.gitbook.io) (config in `.releaserc.json`). It reads the commits since the last tag, picks the version, updates `package.json` and `CHANGELOG.md`, commits `chore(release): vX.Y.Z` straight to `main`, tags it and creates a GitHub Release. If nothing releasable landed (only `docs`/`chore`/...), no version is cut. This needs `main` to accept pushes from GitHub Actions. Railway deploys the merge and then the release commit, so the final deploy carries the new number.
+- **Where it shows.** The version is inlined at build time by `next.config.ts` and shown on **More**, the sign-in/setup footer and `GET /api/health`.
+
+#### Major releases
+
+A major is a deliberate product decision, so it is cut by hand rather than inferred from a commit. On an up-to-date `main`:
+
+```bash
+npm version major -m "chore(release): v%s [skip ci]"   # bumps package.json, commits and tags vN.0.0
+git push --follow-tags
+gh release create "$(git describe --tags --abbrev=0)" --generate-notes
+```
+
+semantic-release carries on from the new tag, so later `feat`/`fix` commits bump from there.
 
 ## Allowance and leave rules
 
