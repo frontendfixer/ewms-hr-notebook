@@ -13,22 +13,25 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { claimPillLabel, claimStatusLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
 import { getI18n } from "@/i18n/server";
+import type { Locale } from "@/i18n/config";
 import { stepDetails } from "@/lib/claim-summary";
 import { monthLabel, reportMonthKey } from "@/lib/report-summary";
 import { cn, formatCurrencyExact, formatDate, formatDateRange } from "@/lib/utils";
 
 const DOMAIN = {
-  NIGHT_DUTY: { icon: Moon, label: "Night duty", unit: "night" },
-  TRAVEL: { icon: Train, label: "Travel", unit: "journey" },
+  NIGHT_DUTY: { icon: Moon, label: "event.nightDuty", count: "claims.row.nightDuty" },
+  TRAVEL: { icon: Train, label: "event.travel", count: "claims.row.travel" },
 } as const;
 
 function Figure({
   label,
   value,
+  locale,
   tone,
 }: {
   label: string;
   value: number;
+  locale: Locale;
   tone?: "due";
 }) {
   return (
@@ -41,7 +44,7 @@ function Figure({
           tone === "due" && value > 0 && "text-amber-700 dark:text-amber-300",
         )}
       >
-        {formatCurrencyExact(value)}
+        {formatCurrencyExact(value, locale)}
       </dd>
     </div>
   );
@@ -84,10 +87,10 @@ export default async function SettlementDetailPage({
     (v) => v.id !== view.id && v.year === view.year && v.month === view.month && v.entryCount > 0,
   );
 
-  const { icon: Icon, label, unit } = DOMAIN[view.domain];
+  const { icon: Icon, label, count } = DOMAIN[view.domain];
   const styles = DOMAIN_STYLES[view.domain];
-  // English until Phase 4d translates the sentences these sit in.
-  const month = monthLabel(view, "en");
+  const month = monthLabel(view, locale);
+  const money = (n: number) => formatCurrencyExact(n, locale);
   const SiblingIcon = sibling ? DOMAIN[sibling.domain].icon : null;
 
   return (
@@ -95,7 +98,7 @@ export default async function SettlementDetailPage({
       <header className="flex items-center gap-2 px-1">
         <Link
           href="/claims"
-          aria-label="Back to claims"
+          aria-label={t("claims.back")}
           className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
@@ -104,11 +107,15 @@ export default async function SettlementDetailPage({
           <Icon className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-semibold leading-tight">{label}</h1>
+          <h1 className="truncate text-lg font-semibold leading-tight">{t(label)}</h1>
           <p className="line-clamp-2 text-xs text-muted-foreground">
-            {month} · {view.entryCount} {unit}
-            {view.entryCount === 1 ? "" : "s"}
-            {view.firstEntry && view.lastEntry && ` · ${formatDateRange(view.firstEntry, view.lastEntry, "en")}`}
+            {[
+              month,
+              t(count, { count: view.entryCount }),
+              view.firstEntry && view.lastEntry ? formatDateRange(view.firstEntry, view.lastEntry, locale) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
         <Badge
@@ -121,15 +128,19 @@ export default async function SettlementDetailPage({
 
       <Card className="space-y-3 p-4">
         <dl className="grid grid-cols-3 gap-3">
-          <Figure label="Claimed" value={view.total} />
-          <Figure label="Received" value={view.paid} />
-          <Figure label={view.shortPaid > 0 ? "Short by" : "Due"} value={view.outstanding} tone="due" />
+          <Figure label={t("claims.figure.claimed")} value={view.total} locale={locale} />
+          <Figure label={t("claims.figure.received")} value={view.paid} locale={locale} />
+          <Figure
+            label={t(view.shortPaid > 0 ? "claims.figure.shortBy" : "claims.figure.due")}
+            value={view.outstanding}
+            locale={locale}
+            tone="due"
+          />
         </dl>
 
         {view.shortPaid > 0 && (
           <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-            Marked paid, but {formatCurrencyExact(view.shortPaid)} less than claimed. Undo the last
-            step and record the payment again if the balance arrives.
+            {t("claims.shortPaidNote", { amount: money(view.shortPaid) })}
           </p>
         )}
 
@@ -142,7 +153,7 @@ export default async function SettlementDetailPage({
                   {p.reference && ` · ${p.reference}`}
                 </span>
                 <span className="font-medium tabular-nums">
-                  {p.amount != null ? formatCurrencyExact(p.amount) : "Paid in full"}
+                  {p.amount != null ? money(p.amount) : t("claims.paidInFull")}
                 </span>
               </li>
             ))}
@@ -155,7 +166,7 @@ export default async function SettlementDetailPage({
             className="flex min-h-11 items-center gap-2 text-primary hover:underline"
           >
             <FileText className="h-4 w-4" aria-hidden />
-            <span className="flex-1">Statement for {month}</span>
+            <span className="flex-1">{t("claims.statement", { month })}</span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
           </Link>
           {sibling && SiblingIcon && (
@@ -165,8 +176,7 @@ export default async function SettlementDetailPage({
             >
               <SiblingIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">
-                Also this month: {DOMAIN[sibling.domain].label} ·{" "}
-                {formatCurrencyExact(sibling.total)}
+                {t("claims.alsoThisMonth", { label: t(DOMAIN[sibling.domain].label), amount: money(sibling.total) })}
               </span>
               <Badge variant={claimStatusVariant(sibling.status)} className="px-2 py-0 text-[11px]">
                 {claimPillLabel(sibling.status, t)}
@@ -178,7 +188,7 @@ export default async function SettlementDetailPage({
       </Card>
 
       <Card className="p-4">
-        <h2 className="mb-3 text-sm font-semibold">Status</h2>
+        <h2 className="mb-3 text-sm font-semibold">{t("claims.status")}</h2>
         <StatusTimeline
           claimEventId={view.id}
           currentStatus={view.status}
@@ -188,17 +198,17 @@ export default async function SettlementDetailPage({
         />
       </Card>
 
-      <section aria-label="Entries">
+      <section aria-label={t("claims.entriesLabel")}>
         <div className="mb-1.5 flex items-baseline justify-between gap-3 px-1">
           <h2 className="text-xs font-semibold text-muted-foreground">
-            Entries · {children.length}
+            {t("claims.entries", { n: children.length })}
           </h2>
           <p className="text-xs tabular-nums text-muted-foreground">
-            {formatCurrencyExact(view.total)}
+            {money(view.total)}
           </p>
         </div>
         {children.length === 0 ? (
-          <p className="px-1 text-sm text-muted-foreground">No entries in this month.</p>
+          <p className="px-1 text-sm text-muted-foreground">{t("claims.noEntries")}</p>
         ) : (
           <EventList>
             {children.map((entry) => (

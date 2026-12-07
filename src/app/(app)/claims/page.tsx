@@ -15,17 +15,7 @@ import { currentReportMonth, monthLabel } from "@/lib/report-summary";
 import { cn, formatCurrencyExact } from "@/lib/utils";
 import { getI18n } from "@/i18n/server";
 
-const FILTERS: { key: ClaimsFilter; label: string }[] = [
-  { key: "open", label: "Open" },
-  { key: "paid", label: "Paid" },
-  { key: "all", label: "All" },
-];
-
-const EMPTY: Record<ClaimsFilter, string> = {
-  open: "Nothing pending — every claim is paid.",
-  paid: "No paid claims yet.",
-  all: "No claims yet. Night duty and travel you record show up here, one bill per month.",
-};
+const FILTERS: ClaimsFilter[] = ["open", "paid", "all"];
 
 export default async function ClaimsPage({
   searchParams,
@@ -33,7 +23,7 @@ export default async function ClaimsPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const userId = await requireUserId();
-  const { locale } = await getI18n();
+  const { t, locale } = await getI18n();
   const filter = parseClaimsFilter((await searchParams).view);
   const views = await monthlyClaimService.listSettlementViews(userId);
 
@@ -47,15 +37,15 @@ export default async function ClaimsPage({
 
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-3">
-      <h1 className="px-1 text-lg font-semibold leading-tight">Claims</h1>
+      <h1 className="px-1 text-lg font-semibold leading-tight">{t("nav.claims")}</h1>
 
       <ClaimsOverviewCard overview={overview} />
 
       <nav
-        aria-label="Show claims"
+        aria-label={t("claims.show")}
         className="flex rounded-xl bg-muted p-0.5 text-xs font-medium"
       >
-        {FILTERS.map(({ key, label }) => {
+        {FILTERS.map((key) => {
           const active = key === filter;
           return (
             <Link
@@ -69,7 +59,7 @@ export default async function ClaimsPage({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {label}
+              {t(`claims.filter.${key}`)}
               <span className="tabular-nums text-muted-foreground">{counts[key]}</span>
             </Link>
           );
@@ -77,7 +67,7 @@ export default async function ClaimsPage({
       </nav>
 
       {groups.length === 0 ? (
-        <p className="px-2 py-10 text-center text-sm text-muted-foreground">{EMPTY[filter]}</p>
+        <p className="px-2 py-10 text-center text-sm text-muted-foreground">{t(`claims.empty.${filter}`)}</p>
       ) : (
         groups.map((g) => (
           <section key={`${g.year}-${g.month}`} aria-label={monthLabel(g, locale)}>
@@ -88,12 +78,12 @@ export default async function ClaimsPage({
                 {g.outstanding > 0 && (
                   <>
                     <span className="font-medium text-amber-700 dark:text-amber-300">
-                      {formatCurrencyExact(g.outstanding)} due
+                      {t("claims.group.due", { amount: formatCurrencyExact(g.outstanding, locale) })}
                     </span>
                     {" · "}
                   </>
                 )}
-                {formatCurrencyExact(g.total)} claimed
+                {t("claims.group.claimed", { amount: formatCurrencyExact(g.total, locale) })}
               </p>
             </div>
             <Card className="divide-y divide-border/60 overflow-hidden">

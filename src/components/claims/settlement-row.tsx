@@ -8,8 +8,8 @@ import { waitingNote, type SettlementView } from "@/lib/claim-summary";
 import { cn, formatCurrencyExact, formatDateRange, formatShortDate } from "@/lib/utils";
 
 const DOMAIN = {
-  NIGHT_DUTY: { icon: Moon, label: "Night duty", unit: "night" },
-  TRAVEL: { icon: Train, label: "Travel", unit: "journey" },
+  NIGHT_DUTY: { icon: Moon, label: "event.nightDuty", count: "claims.row.nightDuty" },
+  TRAVEL: { icon: Train, label: "event.travel", count: "claims.row.travel" },
 } as const;
 
 /** What to show under the headline: the facts a person chasing the bill needs. */
@@ -35,8 +35,8 @@ function metaFor(view: SettlementView, i18n: I18n): string[] {
 /** One monthly bill: what it is, where it stands, and the amount still to come. */
 export async function SettlementRow({ view }: { view: SettlementView }) {
   const i18n = await getI18n();
-  const { t } = i18n;
-  const { icon: Icon, label, unit } = DOMAIN[view.domain];
+  const { t, locale } = i18n;
+  const { icon: Icon, label, count } = DOMAIN[view.domain];
   const styles = DOMAIN_STYLES[view.domain];
   const open = view.outstanding > 0;
   const meta = metaFor(view, i18n);
@@ -51,11 +51,10 @@ export async function SettlementRow({ view }: { view: SettlementView }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">
-          {label}
+          {t(label)}
           <span className="font-normal text-muted-foreground">
             {" "}
-            · {view.entryCount} {unit}
-            {view.entryCount === 1 ? "" : "s"}
+            · {t(count, { count: view.entryCount })}
           </span>
         </span>
         {meta.length > 0 && (
@@ -71,7 +70,7 @@ export async function SettlementRow({ view }: { view: SettlementView }) {
             !open && "font-medium text-muted-foreground",
           )}
         >
-          {formatCurrencyExact(open ? view.outstanding : view.total)}
+          {formatCurrencyExact(open ? view.outstanding : view.total, locale)}
         </span>
         <Badge
           variant={view.shortPaid > 0 ? "critical" : claimStatusVariant(view.status)}
