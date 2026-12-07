@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/localized-pickers";
+import { useI18n } from "@/i18n/client";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { updatePaySettings } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
@@ -29,6 +31,7 @@ type PaySettingsFormProps = {
 
 export function PaySettingsForm(props: PaySettingsFormProps) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [basicPayInput, setBasicPayInput] = useState(
     props.basicPay > 0 ? String(props.basicPay) : "",
   );
@@ -59,19 +62,19 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Pay & allowances</CardTitle>
+        <CardTitle className="text-base">{t("settings.pay.title")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form
           action={async (fd) => {
             const result = await updatePaySettings(fd);
-            if (toastResult(result, "Settings saved")) router.refresh();
+            if (toastResult(result, t("settings.saved"))) router.refresh();
           }}
           className="space-y-5"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="payLevel">Pay level (7th CPC)</Label>
+              <Label htmlFor="payLevel">{t("settings.pay.payLevel")}</Label>
               <Input
                 id="payLevel"
                 name="payLevel"
@@ -83,11 +86,11 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                 required
                 value={payLevelInput}
                 onChange={(e) => setPayLevelInput(e.target.value)}
-                placeholder="e.g. 6"
+                placeholder={t("settings.pay.payLevelPlaceholder")}
               />
             </div>
             <div>
-              <Label htmlFor="basicPay">Basic pay (₹ / month)</Label>
+              <Label htmlFor="basicPay">{t("settings.pay.basicPay")}</Label>
               <Input
                 id="basicPay"
                 name="basicPay"
@@ -98,13 +101,13 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                 required
                 value={basicPayInput}
                 onChange={(e) => setBasicPayInput(e.target.value)}
-                placeholder="e.g. 35400"
+                placeholder={t("settings.pay.basicPayPlaceholder")}
               />
             </div>
           </div>
 
           <div>
-            <Label htmlFor="daPercentOverride">Dearness allowance (%)</Label>
+            <Label htmlFor="daPercentOverride">{t("settings.pay.da")}</Label>
             <Input
               id="daPercentOverride"
               name="daPercentOverride"
@@ -116,43 +119,44 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
               onChange={(e) => setDaOverrideInput(e.target.value)}
               placeholder={
                 props.officialDaPercent != null
-                  ? `Official: ${props.officialDaPercent}%`
-                  : "Official rate"
+                  ? t("settings.pay.daOfficial", { percent: props.officialDaPercent })
+                  : t("settings.pay.daOfficialRate")
               }
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Leave blank to use the official DA rate for each duty date
-              {props.officialDaPercent != null &&
-                ` (currently ${props.officialDaPercent}%)`}
-              . Fill in only if a new DA order is not in the app yet.
+              {props.officialDaPercent != null
+                ? t("settings.pay.daHintCurrent", { percent: props.officialDaPercent })
+                : t("settings.pay.daHint")}
             </p>
           </div>
 
           {derived && (derived.nda || derived.taRate) && (
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
               {derived.nda && (
-                <p>
-                  NDA hourly rate {formatCurrencyExact(derived.nda.hourlyRate)} → a
-                  full 22:00–06:00 night pays{" "}
-                  {formatCurrencyExact(derived.nda.amount)}
-                  {derived.cappedBasic &&
-                    ` (basic capped at ${formatCurrency(NDA_BASIC_PAY_CEILING)})`}
-                  {derived.level != null &&
-                    derived.level > NDA_MAX_PAY_LEVEL &&
-                    ` — note: NDA is only for Pay Level ${NDA_MAX_PAY_LEVEL} and below`}
-                </p>
+                <>
+                  <p>
+                    {t(derived.cappedBasic ? "settings.pay.ndaLineCapped" : "settings.pay.ndaLine", {
+                      rate: formatCurrencyExact(derived.nda.hourlyRate, locale),
+                      amount: formatCurrencyExact(derived.nda.amount, locale),
+                      ceiling: formatCurrency(NDA_BASIC_PAY_CEILING, locale),
+                    })}
+                  </p>
+                  {derived.level != null && derived.level > NDA_MAX_PAY_LEVEL && (
+                    <p>{t("settings.pay.ndaLevelNote", { max: NDA_MAX_PAY_LEVEL })}</p>
+                  )}
+                </>
               )}
               {derived.taRate && (
-                <p>Daily allowance on tour: {formatCurrency(derived.taRate)}/day</p>
+                <p>{t("settings.pay.taLine", { rate: formatCurrency(derived.taRate, locale) })}</p>
               )}
             </div>
           )}
 
           <details className="rounded-xl border border-border p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Advanced</summary>
+            <summary className="cursor-pointer font-medium">{t("settings.pay.advanced")}</summary>
             <div className="mt-4 space-y-4">
               <div>
-                <Label htmlFor="taRateOverride">Daily allowance override (₹/day)</Label>
+                <Label htmlFor="taRateOverride">{t("settings.pay.taOverride")}</Label>
                 <Input
                   id="taRateOverride"
                   name="taRateOverride"
@@ -160,14 +164,14 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                   min={1}
                   step={1}
                   defaultValue={props.taRateOverride ?? ""}
-                  placeholder={derived?.taRate ? `Auto: ${derived.taRate}` : "Auto"}
+                  placeholder={derived?.taRate ? t("settings.pay.taAuto", { rate: derived.taRate }) : t("settings.pay.auto")}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Leave blank to use the 7th CPC rate for your pay level.
+                  {t("settings.pay.taOverrideHint")}
                 </p>
               </div>
               <div>
-                <Label htmlFor="crExpiryDays">CR valid for (days)</Label>
+                <Label htmlFor="crExpiryDays">{t("settings.pay.crExpiry")}</Label>
                 <Input
                   id="crExpiryDays"
                   name="crExpiryDays"
@@ -177,12 +181,11 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                   defaultValue={props.crExpiryDays}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Applies to CR recorded from now on. Use the limit set by your
-                  office&apos;s orders.
+                  {t("settings.pay.crExpiryHint")}
                 </p>
               </div>
               <div>
-                <Label htmlFor="clEntitlement">Casual leave per year (days)</Label>
+                <Label htmlFor="clEntitlement">{t("settings.pay.clEntitlement")}</Label>
                 <Input
                   id="clEntitlement"
                   name="clEntitlement"
@@ -193,7 +196,7 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                   defaultValue={props.clEntitlement}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  8 for staff entitled to all public holidays, 10 for others.
+                  {t("settings.pay.clHint")}
                 </p>
               </div>
               <label className="flex items-start gap-2">
@@ -204,24 +207,23 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
                   className="mt-0.5 h-4 w-4 accent-primary"
                 />
                 <span>
-                  Credit leave automatically
+                  {t("settings.pay.autoCredit")}
                   <span className="block text-xs text-muted-foreground">
-                    Resets CL each 1 Jan and adds 15 LAP + 10 LHAP each 1 Jan and
-                    1 Jul (LAP capped at 300).
+                    {t("settings.pay.autoCreditHint")}
                   </span>
                 </span>
               </label>
             </div>
           </details>
 
-          <SubmitButton>Save</SubmitButton>
+          <SubmitButton pendingLabel={t("common.saving")}>{t("common.save")}</SubmitButton>
         </form>
         <div className="mt-4 flex flex-col gap-2 text-sm">
           <Link href="/settings/holidays" className="text-primary hover:underline">
-            Manage holiday calendar →
+            {t("settings.pay.manageHolidays")}
           </Link>
           <Link href="/profile" className="text-primary hover:underline">
-            Edit profile →
+            {t("settings.pay.editProfile")}
           </Link>
         </div>
       </CardContent>

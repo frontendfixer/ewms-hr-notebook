@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useT } from "@/i18n/client";
 import { toast } from "sonner";
 
 const TOAST_ID = "pwa-update";
@@ -14,6 +15,13 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;
  * next opened.
  */
 export function UpdatePrompt() {
+  // Read when the toast is shown, so a language change never re-registers the worker.
+  const t = useT();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
   useEffect(() => {
     // The service worker is only built for production.
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
@@ -27,19 +35,19 @@ export function UpdatePrompt() {
       const serwist = new Serwist("/sw.js", { scope: "/", type: "classic" });
 
       serwist.addEventListener("waiting", () => {
-        toast("New version available", {
+        toast(tRef.current("pwa.update.title"), {
           id: TOAST_ID,
-          description: "Reload to get the latest changes. Unsaved entries on this screen will be lost.",
+          description: tRef.current("pwa.update.description"),
           duration: Infinity,
           action: {
-            label: "Reload",
+            label: tRef.current("pwa.update.reload"),
             onClick: () => {
               // The new worker takes over, then the page restarts on it.
               serwist.addEventListener("controlling", () => window.location.reload());
               serwist.messageSkipWaiting();
             },
           },
-          cancel: { label: "Later", onClick: () => {} },
+          cancel: { label: tRef.current("pwa.update.later"), onClick: () => {} },
         });
       });
 
