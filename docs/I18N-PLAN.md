@@ -1,0 +1,258 @@
+# Hindi (and multi-language) support — strategy and roadmap
+
+Status: planning. Phases are tracked in the checklist at the bottom.
+
+## 1. Goal
+
+Let a signed-in or signed-out user switch the app between **English** and **Hindi (हिन्दी)**, with every
+screen a normal user sees fully translated, and with a structure that makes a third language a
+matter of adding one file.
+
+Decisions already made:
+
+| #   | Decision                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | **Admin stays English only.** `src/app/(admin)`, `src/components/admin`, `src/lib/admin-usage.ts`, `src/actions/admin.ts`.                 |
+| D2  | **Domain terminology is transliterated, not translated**: CR → सीआर, Night Duty → नाइट ड्यूटी, HRMS → एचआरएमएस. See `docs/I18N-GLOSSARY.md`. |
+
+Proposed decisions (flag any you disagree with; defaults shown):
+
+| #   | Proposal                                                                                                                                      | Why                                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D3  | **Latin digits (0-9) in Hindi**, e.g. `₹1,25,000`, `7 दिस॰ 2026`. Month and weekday names are Devanagari.                                     | Amounts and dates are copied into HRMS and bills, which use Latin digits. Indian grouping (lakh/crore) is already used.                                 |
+| D4  | **Language lives in a cookie** (`locale`), not in the URL (`/hi/...`).                                                                        | Signed-in PWA with a service worker and an offline page: prefixing every route would churn caching, auth redirects and bookmarks for no SEO benefit.    |
+| D5  | **A small in-house translator**, no i18n library.                                                                                             | Two languages, one plural rule that matters. Pure functions in `src/lib` need a framework-free `t()` anyway. Typed keys give compile-time completeness. |
+| D6  | **Stored data stays language-neutral (English).** Event `title`s in the DB are never translated; screens render from `eventType` + `payload`. | Translating at display time means changing language never needs a migration, and old rows work in both languages.                                       |
+| D7  | **Exports (monthly CSV/PDF) and link previews (OG image, manifest, share text) stay English** for v1.                                         | They leave the app (office submission, WhatsApp crawlers that send no cookie). Revisit later.                                                           |
+| D8  | **Brand name "EWMS" stays in Latin** (logo, title).                                                                                           | It is a logo, not a term.                                                                                                                               |
+
+## 2. Findings that shape the plan
+
+From the code inventory:
+
+- **No i18n exists.** About 9.7k lines of TSX; roughly 400–600 user-visible strings (heuristic count,
+  expect more once plurals and templates are split out).
+- **Strings are built in `src/lib`**, not just in components: `event-summary.ts`, `claim-summary.ts`,
+  `report-summary.ts`, `event-card-display.ts`, `leave-types.ts`, `leave-hrms.ts`, `design-tokens.ts`
+  (claim status labels), `rest-day.ts` (weekday names). These are pure and unit-tested
+  (`tests/unit/*.test.ts`), so they must receive a `t` function rather than import a hook.
+- **Validation messages** are English literals in `src/lib/validations/schemas.ts`, and server actions
+  return English error strings (`src/actions/events.ts`) that the client toasts.
+- **Stored English leaks into display.** `event.title` is persisted as English text, and some display
+  code parses it for legacy rows (`event-summary.ts` `crAmount`, `legacy` route parsing); `dayLabel` is
+  stored as `"Sunday"` in payloads. Display must stop depending on `title`; `dayLabel` needs mapping to a
+  weekday key.
+- **Search matches `title`** (`event-service.ts`, `contains`). Hindi users search their own remarks fine,
+  but English-only title matches won't hit Hindi queries. Accepted for v1; documented.
+- **Formatting** is concentrated in `src/lib/utils.ts` (`en-IN` `Intl` formatters) plus 15 files with
+  `toLocaleString`/`date-fns`. `ui/calendar.tsx` (react-day-picker) needs a `locale` prop.
+- **Font**: Geist has no Devanagari glyphs; without a font, Hindi falls back to a system font that varies
+  by device.
+- **Offline page** is precached by the service worker at install time, so it cannot follow the language
+  setting afterwards. It will show both languages.
+- **Layout impact**: Devanagari renders taller and wider than Latin. Bottom nav labels, badges and
+  buttons are the likely overflow points.
+
+## 3. Architecture
+
+```
+src/i18n/
+  config.ts          LOCALES = ["en","hi"], DEFAULT_LOCALE, LOCALE_COOKIE, isLocale(), intlLocale(locale)
+  translate.ts       createTranslator(locale, messages) -> t(key, params?); types Message, Messages,
+                     MessageKey = keyof typeof en                              (pure, no React, no Next)
+  glossary.ts        GLOSSARY terms + ALLOWED_LATIN, checked by tests against the catalogs
+  messages/
+    en.ts            source of truth for the keys (`satisfies Record<string, Message>`)
+    hi.ts            annotated `: Messages`, so a missing or extra key is a compile error
+  server.ts          getLocale() (cookie -> Accept-Language -> "en"), getT(); uses next/headers,
+                     so it cannot be imported from client code
+  client.tsx         <I18nProvider locale messages>, useT(), useLocale()          ["use client"]
+```
+
+- **Keys** are flat and namespaced (`nav.home`, `claims.status.paid`, `leave.type.CL`), typed as
+  `keyof Messages`, so `t("nav.hom")` fails `tsc`.
+- **Params and plurals**: `{name}` interpolation; a message may be `{ one, other }`, chosen with
+  `Intl.PluralRules(locale)` from a `count` param. (In Hindi 0 and 1 are both "one".)
+- **Locale resolution order**: `locale` cookie → `Accept-Language` (ranked by q-value and header order,
+  so `en-IN,hi;q=0.9` is English) → `en`. Reading never writes; only the language picker sets the
+  cookie (1 year, `SameSite=Lax`, path `/`, `Secure` in production).
+- **Server components** call `const t = await getT()`. **Client components** use `useT()` from a provider
+  mounted in `Providers`, fed the active locale's messages by the root layout. Only the active
+  language's messages are sent to the client.
+- **Root layout**: `<html lang={locale}>`; metadata `description`/titles stay English (D7).
+- **Font**: `Noto_Sans_Devanagari` via `next/font/google`, `subsets: ["devanagari"]`, `preload: false`,
+  appended to the `--font-sans` stack. The browser only downloads it when Devanagari text is on screen,
+  so English users never download it to render a page (until Phase 2, when the language picker shows
+  "हिन्दी" to everyone, which does fetch it). (The service worker does precache it, about
+  155 KiB once at install, so Hindi also renders correctly offline; that is deliberate for an
+  offline-first app.)
+- **Formatting**: `intlLocale()` in `src/i18n/config.ts` maps `hi` to `hi-IN-u-nu-latn` (D3). The existing
+  formatters in `src/lib/utils.ts` gained an optional `locale` argument defaulting to English, so call sites migrate gradually and English output never changes.
+- **Admin English-only (D1) is enforced, not just intended**:
+  - an ESLint rule forbids importing `i18n` (aliased, relative or `import()`) in the admin files **and in
+    the shared pieces admin builds on** (`components/ui/**`, `user-avatar`, `brand/**`,
+    `session-keep-alive`, `action-toast`, `admin-paging`, `admin-user-service`). Shared primitives take
+    their labels from the caller instead of calling `useT()`, so translating them can never leak Hindi
+    into admin;
+  - the admin layout wraps its content in `lang="en"`, and the admin dialog (portalled to `<body>`, outside
+    that wrapper) sets `lang="en"` itself;
+  - D1 covers admin-owned screens. Global app chrome that is not part of the admin screens (the "update
+    available" prompt in `Providers`) follows the user's language.
+- **Guardrail tests** (`tests/unit/i18n.test.ts`):
+  1. `hi` and `en` have identical keys, the same shape (string vs one/other) and the same `{param}` set
+     per key, checked plural form by plural form;
+  2. no blank strings;
+  3. Hindi text is Devanagari only (Unicode script check: no Latin or other scripts, no Devanagari digits;
+     digits, punctuation, `₹` and `।` are neutral; `EWMS` and `{params}` are exempt);
+  4. glossary terms: wherever an English message uses a term from `src/i18n/glossary.ts`, the Hindi
+     message must contain the glossary's spelling (so `क्लेम्स` cannot be quietly replaced by `दावे`);
+  5. translator behaviour: plurals (Hindi 0 = singular), placeholders inserted verbatim, own-property
+     lookups only, and strict `Accept-Language` parsing (malformed entries skipped, order preserved).
+
+`docs/I18N-GLOSSARY.md` is the readable copy of the glossary; `src/i18n/glossary.ts` is the checked copy.
+Change them together.
+
+### Why not `[lang]` routes or `next-intl`?
+
+- `[lang]` routing (the pattern in the Next docs) is aimed at public, SEO-driven sites. Here it would
+  touch every route, the service worker's cached start URL (`/home`), auth redirects and the PWA
+  manifest, and give nothing back.
+- `next-intl` is a good library and the right call at 5+ languages or heavy ICU needs. For two
+  languages it adds a dependency whose compatibility with this Next version we would have to
+  validate, and we would still need our own `t()` for the pure lib modules. If the app grows, our key
+  structure maps 1:1 onto it.
+
+## 4. Translation rules
+
+See `docs/I18N-GLOSSARY.md` for the term list. In short:
+
+1. **Domain terms** (leave types, pay terms, claim terms, railway jargon) → Devanagari transliteration of
+   the English term, always the same spelling (glossary is the single source).
+2. **Ordinary UI words** (Save, Cancel, Back, "Something went wrong") → plain, short Hindi in a polite
+   (आप) register; where Indian workplaces say the English word anyway (मोबाइल, ऐप), use that.
+3. **Numbers, ₹, dates** stay Latin-digit (D3).
+4. **User-entered text** (remarks, destinations) is never touched.
+5. Keep strings short; Hindi runs ~20–30% longer.
+6. Never concatenate sentence fragments in code; use whole messages with params, because Hindi word
+   order differs (verb last).
+7. **Every Hindi string gets a native-speaker review before release**; the PR description lists the
+   files to review.
+
+## 5. Roadmap
+
+Each phase is one PR, kept small enough to review and to verify end to end. Types follow `CLAUDE.md`:
+phases with no visible change are `chore`/`refactor`; phases a user can see are `feat`.
+
+| Phase                                | Outcome                                                                                                                                                                                                                                                                                | PR type       |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **0. Plan**                          | This document and the glossary.                                                                                                                                                                                                                                                        | `docs(i18n)`  |
+| **1. Foundation**                    | `src/i18n/*`, typed `en`/`hi` message files (seeded with nav and common strings), `getT`/`useT`, provider in `Providers`, `<html lang>`, Devanagari font, locale-aware formatters, admin lint rule, guardrail tests. English output is visually identical (same text and layout; only a font class and font CSS are added).                                 | `chore(i18n)` |
+| **2. Language switch + first slice** | Language picker in Settings and on the login page (server action sets the cookie, then refresh). Hindi for the shell: sidebar, bottom nav, FAB, command palette, More page, theme toggle. **Checkpoint: native-speaker review of the Hindi before continuing.**                        | `feat(i18n)`  |
+| **3. Lib-level strings**             | Inject `t` into `leave-types`, `leave-hrms`, `design-tokens` labels, `rest-day`, `event-summary`, `event-card-display`, `claim-summary`, `report-summary`. Stop reading `event.title` for display (D6); map `dayLabel` to a weekday key. Update the unit tests to run in both locales. | `feat(i18n)`  |
+| **4a. Home**                         | Home page, summary card, feed widgets.                                                                                                                                                                                                                                                 | `feat(i18n)`  |
+| **4b. Add flows**                    | CR, leave wizard, night duty, travel forms and allowance previews.                                                                                                                                                                                                                     | `feat(i18n)`  |
+| **4c. Records**                      | Timeline, records, event detail/edit, calendar, filters, search.                                                                                                                                                                                                                       | `feat(i18n)`  |
+| **4d. Claims**                       | Claims overview, settlement rows, status timeline.                                                                                                                                                                                                                                     | `feat(i18n)`  |
+| **4e. Reports**                      | Reports, insights, report blocks.                                                                                                                                                                                                                                                      | `feat(i18n)`  |
+| **4f. Account screens**              | Leaves, settings, holidays, profile, onboarding, login, offline (bilingual), update prompt.                                                                                                                                                                                            | `feat(i18n)`  |
+| **5. Messages from the server**      | Toasts, `ActionResult` errors, Zod schema messages (schemas become `makeSchemas(t)` or return message keys translated by the client).                                                                                                                                                  | `feat(i18n)`  |
+| **6. QA and hardening**              | Visual pass at 360px width in Hindi (truncation, line height), dark mode, print, offline page; real-DB end-to-end run (throwaway MySQL, signed session) switching language and walking each flow; update `README` and `docs/UX-SPEC.md`; final glossary audit.                         | `docs`/`fix`  |
+
+Planned improvement for Phase 3: type placeholders per key (make `en` `as const` and derive the param
+names), so a missing `{count}` is a compile error instead of showing up on screen.
+
+Every phase ends with the council check (section 6) before its PR is opened.
+
+Optional later: sync the language to a `UserSetting` so it follows the account across devices; localised
+exports and link previews (D7); a third language.
+
+## 6. Verification, per phase
+
+Every phase must pass before its PR is opened:
+
+- `bun run lint`, `bun run test`, `bun run build` (what CI runs).
+- Phase 1: a diff of rendered English pages shows no change.
+- Phases 2+: run the app, switch to Hindi, walk the screens in the phase on a phone-width viewport and on
+  desktop, in light and dark; confirm no English strings remain on those screens (except admin and
+  user-entered text) and no layout breakage.
+- Phases touching services, actions or exports: run against a real database, not only unit tests.
+- **Council check** (below) on the phase's diff, with every finding fixed or explicitly declined.
+
+### Council check
+
+Every phase gets a two-model review before its PR is opened. The two models come from different
+providers so they do not share blind spots:
+
+| Reviewer | Provider / model         | Effort |
+| -------- | ------------------------ | ------ |
+| Opus     | Claude `claude-opus-5-5` | high   |
+| Sol      | Codex `gpt-6.2-sol`      | medium |
+
+How it runs:
+
+1. Finish the phase and get lint, `tsc`, tests and build green first; do not spend reviewers on red code.
+2. Start both reviewers in parallel as read-only review tasks on the shared checkout (so they see the
+   uncommitted diff). They must not edit, commit or start servers; the author applies the fixes.
+3. Brief each one with: this plan and the glossary, the phase being reviewed (`git diff` plus new files),
+   and the review areas below. Ask for findings ordered by severity, each with file and line, evidence
+   (a command output where possible) and a concrete fix.
+4. Triage. Fix every finding that holds up, verify each claim before acting on it (a reviewer can be
+   wrong), and write down any finding that is declined and why. Where the two disagree, decide on the
+   evidence, not on a vote.
+5. Re-run lint, `tsc`, tests and build, and add a regression test for each real bug.
+6. Record the outcome (findings fixed / declined) in the PR description.
+
+Review areas, by phase:
+
+- **Always:** correctness and edge cases; Next.js behaviour (static vs dynamic rendering, caching,
+  service worker, hydration); admin stays English (no `@/i18n` reachable from admin, including shared
+  components); typing and test quality; docs match the code; security (cookies, anything user-controlled
+  reaching HTML or headers).
+- **Every phase that adds Hindi text:** Hindi quality against the glossary (terms transliterated,
+  register, naturalness for railway staff, no sentence built by concatenation), plus a scan for English
+  left on the screens in scope.
+- **Phases 3 and 5:** the pure `lib` code and the server actions; legacy rows that depend on English
+  `title`s; both locales covered by tests.
+- **Phase 6:** a final council pass over the whole branch, not just the last diff.
+
+The council does not replace the native-speaker Hindi review (a release gate); it catches mistakes
+before that person's time is spent.
+
+## 7. Risks
+
+| Risk                                                   | Mitigation                                                                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Hindi wording is wrong or unnatural for railway staff. | Glossary is the single source for terms; native-speaker review is a release gate per phase.                |
+| Missed English strings.                                | Phase checklist per screen; typed keys; QA pass looking for Latin text in Hindi mode.                      |
+| Layout overflow from longer, taller Devanagari.        | Explicit mobile QA in Phase 6; fix with `min-w-0`/wrapping, not by shortening meaning.                     |
+| Legacy rows that rely on English `title` parsing.      | Phase 3 keeps the legacy fallbacks but never shows `title` to the user when `eventType`/`payload` suffice. |
+| Pure `lib` tests lock in English.                      | Tests build a translator for `en` and `hi` and assert both.                                                |
+| Service-worker caching of the offline page / fonts.    | `/offline` is `force-static` (request-independent: the precached copy must not depend on the cookie of whoever triggered the install) and bilingual, with explicit `lang` tags on each language (Phase 4f). The font is precached (~155 KiB) for offline Hindi.                               |
+| Cookie-only preference is lost on a new device.        | Accept-Language fallback gives Hindi phones Hindi by default; account sync is a listed follow-up.          |
+
+## 8. Progress
+
+- [x] Phase 0: plan and glossary
+- [x] Phase 1: foundation (on branch `feat/hindi-i18n`)
+  - [x] Phase 1 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged and fixed (see PR notes below)
+- [ ] Phase 2: language switch + shell (+ council check)
+- [ ] Phase 3: lib-level strings (+ council check)
+- [ ] Phase 4a–4f: screens (+ council check)
+- [ ] Phase 5: server messages (+ council check)
+- [ ] Phase 6: QA and hardening (+ council check)
+
+### Phase 1 council outcome
+
+Fixed: strict `Accept-Language` parsing (spacing, `Q`, malformed q-values, bad subtags); own-property
+lookups in the translator; `count` typed as a number; `/offline` made `force-static`; admin dialog `lang`;
+admin lint widened (shared pieces, relative and `import()`), plus an `EnglishOnly` provider boundary in the
+admin layout; catalog tests check shape and placeholders per plural form, Devanagari-only script, and
+glossary spellings (`src/i18n/glossary.ts`); Hindi consistency (plural rule, UI-verb rule, मासिक बिल, अधिक);
+docs aligned with the code.
+
+Declined, with reason: underscore locale tags (`hi_IN` is not valid HTTP; browsers send `hi-IN`); excluding
+the font from the service-worker precache (offline-first app, ~155 KiB once, so it is documented
+instead); making global app chrome (update prompt, toasts) English inside admin (D1 covers admin-owned
+screens); adding the `server-only` package (`next/headers` already blocks client imports).
+
+Left for the native-speaker review: the Hindi choices recorded in `docs/I18N-GLOSSARY.md`.
