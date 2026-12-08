@@ -226,7 +226,7 @@ export function LeaveWizard({
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("leaveForm.sameDayTwice")}
+              {t("leaveForm.rangeHint")}
             </p>
           </div>
 

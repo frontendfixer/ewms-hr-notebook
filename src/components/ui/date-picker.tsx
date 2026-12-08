@@ -83,6 +83,9 @@ export function DatePicker({
               type="button"
               variant="outline"
               disabled={disabled}
+              // A default date is formatted on the server and again in the browser; an older browser's Intl
+              // data can word a month differently, which is a harmless difference, not an error.
+              suppressHydrationWarning
               className={cn(
                 "h-10 w-full justify-start rounded-xl px-3 text-left font-normal",
                 !selected && "text-muted-foreground",
