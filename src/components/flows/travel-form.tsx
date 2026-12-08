@@ -17,6 +17,7 @@ import {
   taRateFor,
   tourDaySlabs,
 } from "@/lib/calculations/allowances";
+import { indiaDayStart } from "@/lib/utils";
 
 type TravelFormProps = {
   payLevel: number | null;
@@ -75,7 +76,7 @@ export function TravelForm({
 
   const dailyRate = taRateFor(
     { payLevel, taRateOverride, daPercentOverride },
-    parseLocalDateValue(journeyDate) ?? new Date(),
+    parseLocalDateValue(journeyDate) ?? indiaDayStart(),
   );
   const percent = manual
     ? parseFloat(claimPercent) || 0

@@ -12,6 +12,7 @@ import {
   type AccrualPeriod,
 } from "@/lib/calculations/leave";
 import { getPaySettings } from "@/lib/pay-settings";
+import { indiaDayStart } from "@/lib/utils";
 
 function accrualCorrelationId(period: AccrualPeriod): string {
   return `leave-accrual:${period.kind}:${period.periodKey}`;
@@ -41,7 +42,7 @@ export const leaveAccrualService = {
    * after the latest balance the user set by hand (onboarding or "Update leave
    * balances"), because those balances already include earlier credits.
    */
-  async ensureAccruals(userId: string, asOf: Date = new Date()) {
+  async ensureAccruals(userId: string, asOf: Date = indiaDayStart()) {
     const pay = await getPaySettings(userId);
     if (!pay.autoLeaveCredits) return 0;
 

@@ -13,6 +13,7 @@ import { formatLocalDateValue, parseLocalDateValue } from "@/lib/date-values";
 import { recordHolidayWork } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { weekdayName } from "@/lib/rest-day";
+import { indiaDayStart } from "@/lib/utils";
 
 type AddCrFormProps = {
   /** `yyyy-MM-dd` → holiday name */
@@ -33,7 +34,8 @@ type AddCrFormProps = {
 export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrFormProps) {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const yesterday = new Date();
+  // India's yesterday: the server renders this form in UTC, which is still the day before for hours of each night.
+  const yesterday = indiaDayStart();
   yesterday.setDate(yesterday.getDate() - 1);
   const [workDate, setWorkDate] = useState(
     edit?.workDate ?? formatLocalDateValue(yesterday),
@@ -41,7 +43,7 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
   const [restDay, setRestDay] = useState(edit?.restDay ?? false);
 
   const parsed = parseLocalDateValue(workDate);
-  const isFuture = parsed != null && parsed > new Date();
+  const isFuture = parsed != null && parsed > indiaDayStart();
   // What kind of day it is, worded as the whole "eligible" message; null for an ordinary day.
   const dayKind = !parsed
     ? null

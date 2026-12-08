@@ -9,6 +9,7 @@ import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { getPaySettings } from "@/lib/pay-settings";
 import type { SummaryEvent } from "@/lib/event-summary";
 import { billRefOf, daysUntil, type ReminderItem } from "@/lib/feed-text";
+import { indiaMonthStart } from "@/lib/utils";
 import { hrmsStatusOf, summarizeHrms } from "@/lib/leave-hrms";
 import { eventService } from "@/lib/services/event-service";
 
@@ -98,7 +99,8 @@ export const feedService = {
       orderBy: { occurredAt: "desc" },
     });
 
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    // A bill is "unbilled" once its month is over, by the calendar in India.
+    const currentMonthStart = indiaMonthStart(now);
     for (const settlement of pendingSettlements) {
       const summary = await monthlyClaimService.getSettlementSummary(settlement.id);
       if (summary.total <= 0) continue;

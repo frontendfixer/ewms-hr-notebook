@@ -6,7 +6,7 @@ import {
   AddNationalHolidaysButton,
   DeleteHolidayButton,
 } from "@/components/settings/add-holiday-form";
-import { formatDate } from "@/lib/utils";
+import { formatDate, indiaDate } from "@/lib/utils";
 import { holidayName } from "@/lib/holiday-names";
 import { getI18n } from "@/i18n/server";
 
@@ -17,7 +17,7 @@ export default async function HolidaysSettingsPage() {
     where: { userId },
     orderBy: { date: "asc" },
   });
-  const year = new Date().getFullYear();
+  const year = indiaDate().year;
   const byYear = new Map<number, typeof holidays>();
   for (const h of holidays) {
     const y = h.date.getUTCFullYear();

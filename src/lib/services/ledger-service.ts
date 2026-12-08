@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 type LedgerDb = Prisma.TransactionClient | typeof prisma;
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
+import { indiaDayStart } from "@/lib/utils";
 
 export const ledgerService = {
   /** `excludeEventId` leaves out one entry's own postings, e.g. the leave being edited. */
@@ -32,7 +33,7 @@ export const ledgerService = {
   async getAvailableCrCredits(
     userId: string,
     db: LedgerDb = prisma,
-    validOn: Date = new Date(),
+    validOn: Date = indiaDayStart(),
     excludeEventId?: string,
   ) {
     const credits = await db.ledgerEntry.groupBy({

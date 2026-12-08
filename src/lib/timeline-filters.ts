@@ -1,6 +1,6 @@
 // Pure URL/filter logic for the timeline. Client components import this, so it
 // must stay free of Prisma runtime imports (they pull Node modules into the browser bundle).
-import { APP_TIME_ZONE } from "@/lib/utils";
+import { indiaMonthStart, indiaYearStart } from "@/lib/utils";
 
 export const TIMELINE_TYPES = [
   "CR",
@@ -53,12 +53,6 @@ export function parseTimelineLimit(raw?: string): number {
   return Math.min(n, TIMELINE_MAX_LIMIT);
 }
 
-const istParts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: APP_TIME_ZONE,
-  year: "numeric",
-  month: "numeric",
-});
-
 /**
  * Whole month or year, so entries planned later in it (booked leave) are
  * included. "Now" is read in India time: just after midnight IST on the 1st
@@ -70,19 +64,11 @@ export function getPeriodRange(
   now = new Date(),
 ): { from?: Date; to?: Date } {
   if (period === "all") return {};
-  const parts = istParts.formatToParts(now);
-  const year = Number(parts.find((p) => p.type === "year")!.value);
-  const month = Number(parts.find((p) => p.type === "month")!.value) - 1;
   if (period === "month") {
-    return {
-      from: new Date(year, month, 1),
-      to: new Date(year, month + 1, 0, 23, 59, 59, 999),
-    };
+    return { from: indiaMonthStart(now), to: new Date(indiaMonthStart(now, 1).getTime() - 1) };
   }
-  return {
-    from: new Date(year, 0, 1),
-    to: new Date(year, 11, 31, 23, 59, 59, 999),
-  };
+  const from = indiaYearStart(now);
+  return { from, to: new Date(new Date(from.getFullYear() + 1, 0, 1).getTime() - 1) };
 }
 
 const RECORD_TYPE_TO_FILTER: Record<string, TimelineType> = {

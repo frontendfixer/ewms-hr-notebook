@@ -30,11 +30,14 @@ type DayEvent = {
 
 export function CalendarView({
   eventsByDate,
+  initialMonth,
 }: {
   eventsByDate: Record<string, DayEvent[]>;
+  /** The month to open on (1-12), chosen by the server in India time. */
+  initialMonth: { year: number; month: number };
 }) {
   const { t, locale } = useI18n();
-  const [month, setMonth] = useState(new Date());
+  const [month, setMonth] = useState(() => new Date(initialMonth.year, initialMonth.month - 1, 1));
   const [selected, setSelected] = useState<Date | null>(null);
 
   const days = useMemo(() => {

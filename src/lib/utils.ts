@@ -90,6 +90,33 @@ export function dayKey(date: Date | string): string {
   return keyFormat.format(new Date(date));
 }
 
+/**
+ * Today's calendar date in India. The server runs in UTC, so between midnight and 05:30 IST its own
+ * `getMonth()`/`getDate()` still say yesterday: every "this month", "this year" and "today" cutoff
+ * starts from this instead. `month` is 1-12.
+ */
+export function indiaDate(now: Date = new Date()): { year: number; month: number; day: number } {
+  const [year, month, day] = dayKey(now).split("-").map(Number);
+  return { year, month, day };
+}
+
+/**
+ * Dates are stored as server-local midnights (UTC midnight: the server runs with TZ=UTC), so the
+ * bounds of India's current day, month and year are built the same way, from India's calendar.
+ * `monthOffset` of 1 is the first of next month.
+ */
+export function indiaDayStart(now: Date = new Date()): Date {
+  const { year, month, day } = indiaDate(now);
+  return new Date(year, month - 1, day);
+}
+export function indiaMonthStart(now: Date = new Date(), monthOffset = 0): Date {
+  const { year, month } = indiaDate(now);
+  return new Date(year, month - 1 + monthOffset, 1);
+}
+export function indiaYearStart(now: Date = new Date()): Date {
+  return new Date(indiaDate(now).year, 0, 1);
+}
+
 /** A day range as compactly as it reads: "7 Dec", "3–5 Dec", "28 Nov – 2 Dec", or with years when they differ. */
 export function formatDateRange(
   start: Date | string,

@@ -2,7 +2,7 @@
 import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/config";
 import type { Translator } from "@/i18n/translate";
 import type { ReportMonth } from "@/lib/report-types";
-import { cachedDateFormat } from "@/lib/utils";
+import { cachedDateFormat, indiaDate } from "@/lib/utils";
 
 export function shiftMonth({ year, month }: ReportMonth, delta: number): ReportMonth {
   const d = new Date(year, month - 1 + delta, 1);
@@ -110,17 +110,10 @@ export function sharePercent(part: number, whole: number): number {
   return Math.round((part / whole) * 100);
 }
 
-/** `yyyy-MM` the app should treat as "this month": the calendar in India, not the UTC server clock. */
+/** The month the app should treat as "this month": the calendar in India, not the UTC server clock. */
 export function currentReportMonth(now = new Date()): ReportMonth {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(now);
-  return {
-    year: Number(parts.find((p) => p.type === "year")!.value),
-    month: Number(parts.find((p) => p.type === "month")!.value),
-  };
+  const { year, month } = indiaDate(now);
+  return { year, month };
 }
 
 /** Parse `yyyy-MM`; anything else means the current month. */

@@ -1,7 +1,7 @@
 import { requireUserId } from "@/lib/auth-server";
 import { eventService } from "@/lib/services/event-service";
 import { CalendarView } from "@/components/calendar/calendar-view";
-import { APP_TIME_ZONE } from "@/lib/utils";
+import { APP_TIME_ZONE, indiaDate } from "@/lib/utils";
 import type { EventKind } from "@/lib/design-tokens";
 import { eventKind } from "@/lib/domain-styles";
 import { summarizeEvent } from "@/lib/event-summary";
@@ -36,5 +36,8 @@ export default async function CalendarPage() {
     });
   }
 
-  return <CalendarView eventsByDate={eventsByDate} />;
+  // The month it opens on is India's, from the server: the browser's own clock (and zone) would pick
+  // a different month for a moment around midnight, and the page would hydrate differently.
+  const { year, month } = indiaDate();
+  return <CalendarView eventsByDate={eventsByDate} initialMonth={{ year, month }} />;
 }

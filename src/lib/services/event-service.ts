@@ -10,7 +10,7 @@ import {
 } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
-import { addDays, eachDayInclusive, formatDate, startOfDay } from "@/lib/utils";
+import { addDays, eachDayInclusive, formatDate, indiaDayStart, startOfDay } from "@/lib/utils";
 import { isRestWeekday } from "@/lib/rest-day";
 import {
   calculateNda,
@@ -306,7 +306,8 @@ export const eventService = {
       : null;
     const expiryDays = await getCrExpiryDays(userId);
     const workDate = startOfDay(input.workDate);
-    if (workDate > startOfDay(new Date())) {
+    // Today in India: the UTC server is still on yesterday until 05:30 IST.
+    if (workDate > indiaDayStart()) {
       throw new UserError("err.cr.future");
     }
     const day = await crDayKind(userId, workDate, input.restDayConfirmed);

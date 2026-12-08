@@ -3,7 +3,7 @@
 import { claimStatusLabel } from "@/lib/design-tokens";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/translate";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, indiaDayStart } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -57,7 +57,7 @@ export function StatusTimeline({
   const { t, locale } = useI18n();
   const [pending, startTransition] = useTransition();
   const currentIdx = steps.indexOf(currentStatus);
-  const today = formatLocalDateValue(new Date());
+  const today = formatLocalDateValue(indiaDayStart());
 
   const undo = () => {
     if (!confirm(t("claim.undoConfirm"))) return;

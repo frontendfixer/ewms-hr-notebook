@@ -8,6 +8,7 @@ import {
   officialDaPercentOn,
   taRateFor,
 } from "@/lib/calculations/allowances";
+import { indiaDayStart } from "@/lib/utils";
 
 export type PaySettings = {
   basicPay: number;
@@ -49,7 +50,7 @@ export async function getPaySettings(userId: string): Promise<PaySettings> {
   const taRateOverride = parseOptionalNumber(map[SETTING_KEYS.TA_RATE_OVERRIDE]);
   const clEntitlement =
     parseOptionalNumber(map[SETTING_KEYS.CL_ENTITLEMENT]) ?? DEFAULT_CL_ENTITLEMENT;
-  const today = new Date();
+  const today = indiaDayStart();
 
   const pay: PaySettings = {
     basicPay: Math.max(0, basicPay),

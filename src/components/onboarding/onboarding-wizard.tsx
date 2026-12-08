@@ -14,6 +14,8 @@ import { DEFAULT_REST_WEEKDAY, weekdayNames } from "@/lib/rest-day";
 import { useI18n } from "@/i18n/client";
 import { DEFAULT_CR_EXPIRY_DAYS } from "@/lib/design-tokens";
 import { leaveTypeShortLabel } from "@/lib/leave-types";
+import { indiaDayStart } from "@/lib/utils";
+import { formatLocalDateValue } from "@/lib/date-values";
 
 const STEP_KEYS = ["onboarding.step.profile", "onboarding.step.pay", "onboarding.step.leave"] as const;
 
@@ -46,7 +48,7 @@ export function OnboardingWizard({
   const draft = useRef(new FormData());
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => formatLocalDateValue(indiaDayStart()));
 
   function goTo(next: number) {
     setStep(next);

@@ -6,7 +6,7 @@ import { settlementCorrelationId } from "@/lib/services/monthly-claim-utils";
 import { leaveTypeShortLabel } from "@/lib/leave-types";
 import { leaveFieldsOf } from "@/lib/report-text";
 import { tEnglish } from "@/i18n/english";
-import { formatShortDate } from "@/lib/utils";
+import { formatShortDate, indiaDayStart } from "@/lib/utils";
 
 import { financialYearLabel, financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
 import type { ReportMonth } from "@/lib/report-types";
@@ -260,7 +260,8 @@ export const reportService = {
       );
     }
 
-    const now = new Date();
+    // A credit ends on a calendar day: compare with India's today, not the UTC server's.
+    const now = indiaDayStart();
     const rows: CrRow[] = [];
     for (const c of credits) {
       const earnedEntry = c.ledgerEntries[0];
