@@ -58,6 +58,15 @@ export function leaveFieldsOf(
   };
 }
 
+/**
+ * What the edit form preselects for a leave: "USE_CR", its leave type, or CL when nothing records one.
+ * Older rows keep their type in the title only, so a remarks-only save must not turn them into CL.
+ */
+export function leaveEditSelection(payload: { leaveType?: unknown; usesCr?: unknown }, title: string): LeaveType | "USE_CR" {
+  const { leaveType, usesCr } = leaveFieldsOf(payload, title);
+  return usesCr ? "USE_CR" : (leaveType ?? "CL");
+}
+
 /** The CR row's state, as the message key the statement shows it under. */
 export const CR_STATUS_KEYS = {
   Available: "cr.pill.available",

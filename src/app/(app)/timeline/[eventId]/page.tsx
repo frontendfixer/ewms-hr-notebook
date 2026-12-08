@@ -20,7 +20,7 @@ import {
 import { formatCurrencyExact, formatDate, cn } from "@/lib/utils";
 import { durationLabel } from "@/lib/event-summary";
 import { billName, billRefOf } from "@/lib/feed-text";
-import { formatEventCardDisplay, type EventPayload } from "@/lib/event-card-display";
+import { formatEventCardDisplay, parseDate, type EventPayload } from "@/lib/event-card-display";
 import { claimStatusLabel, claimStatusVariant, domainLabel, ledgerAccountLabel } from "@/lib/design-tokens";
 import { getI18n } from "@/i18n/server";
 import type { Translator } from "@/i18n/translate";
@@ -147,7 +147,7 @@ export default async function EventDetailPage({
             [t("detail.row.route"), [p.from, p.to].filter(Boolean).join(" → ")],
             [t("detail.row.purpose"), p.purpose],
             [t("detail.row.leftHq"), p.departureTime ? t("detail.dateTime", { date: formatDate(event.occurredAt, locale), time: p.departureTime }) : undefined],
-            [t("detail.row.returned"), p.returnTime && p.returnDate ? t("detail.dateTime", { date: formatDate(p.returnDate, locale), time: p.returnTime }) : undefined],
+            [t("detail.row.returned"), p.returnTime && parseDate(p.returnDate) ? t("detail.dateTime", { date: formatDate(p.returnDate!, locale), time: p.returnTime }) : undefined],
             [t("detail.row.beyond8"), p.beyond8Km == null ? undefined : p.beyond8Km ? t("common.yes") : t("common.no")],
             [t("detail.row.dailyRate"), money(p.dailyRate ?? p.taBaseAmount)],
             [t("detail.row.claim"), p.claimPercent != null ? `${p.claimPercent}%` : undefined],

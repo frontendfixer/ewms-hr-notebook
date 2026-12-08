@@ -35,3 +35,19 @@ describe("formatEventCardDisplay CR credits", () => {
     ]);
   });
 });
+
+describe("a monthly bill saved without its month", () => {
+  it("takes the month from the entry's own date instead of showing the stored title", async () => {
+    const { EN, HI } = await import("./i18n-helpers");
+    const { formatEventCardDisplay } = await import("@/lib/event-card-display");
+    const input = {
+      domain: "NIGHT_DUTY" as const,
+      eventType: "MONTHLY_CLAIM_SETTLEMENT",
+      title: "Night Duty bill — November 2026",
+      occurredAt: new Date(2026, 10, 1),
+      payload: {},
+    };
+    expect(formatEventCardDisplay(input, EN).headline).toContain("November 2026");
+    expect(formatEventCardDisplay(input, HI).headline).not.toContain("November");
+  });
+});

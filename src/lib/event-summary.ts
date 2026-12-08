@@ -151,12 +151,13 @@ function summarizeTravel(
 
   const meta: string[] = [];
   if (p.departureTime && p.returnTime) {
-    const sameDay =
-      !p.returnDate || dayKey(p.returnDate) === dayKey(event.occurredAt);
+    // A return date that is not a date (a damaged row) reads as the same day instead of breaking the page.
+    const returnDate = parseDate(p.returnDate);
+    const sameDay = !returnDate || dayKey(returnDate) === dayKey(event.occurredAt);
     meta.push(
       sameDay
         ? `${p.departureTime}–${p.returnTime}`
-        : `${p.departureTime} → ${formatShortDate(p.returnDate!, locale)} ${p.returnTime}`,
+        : `${p.departureTime} → ${formatShortDate(returnDate, locale)} ${p.returnTime}`,
     );
   } else if (p.departureTime) {
     meta.push(t("event.travel.left", { time: p.departureTime }));

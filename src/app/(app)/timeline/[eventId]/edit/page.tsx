@@ -17,9 +17,10 @@ import {
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
 import { claimStatusLabel } from "@/lib/design-tokens";
-import { eventHeadline } from "@/lib/event-card-display";
+import { crAmountOf, eventHeadline, parseDate } from "@/lib/event-card-display";
+import { leaveEditSelection } from "@/lib/report-text";
 import { getI18n } from "@/i18n/server";
-import { startOfDay } from "@/lib/utils";
+import { indiaDayStart, startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddCrForm } from "@/components/flows/add-cr-form";
 import { LeaveWizard } from "@/components/flows/leave-wizard";
@@ -44,7 +45,8 @@ async function CrEdit({ userId, target }: { userId: string; target: EditableEven
       edit={{
         eventId: event.id,
         workDate: leaveDayKey(event.occurredAt),
-        amount: Number((credit?.payload as { amount?: number } | undefined)?.amount ?? 1),
+        // An older credit has no payload amount: its "+0.5 CR earned" title is the only record of a half day.
+        amount: credit ? crAmountOf(credit.title, credit.payload as { amount?: number } | undefined) : 1,
         // An entry earned on a rest day stays one if the weekly rest day changes later.
         restDay:
           p.dayKind === "REST_DAY" ||
@@ -67,7 +69,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
   };
   const start = startOfDay(new Date(p.startDate ?? event.occurredAt));
   const end = startOfDay(new Date(p.endDate ?? p.startDate ?? event.occurredAt));
-  const today = startOfDay(new Date());
+  const today = indiaDayStart();
 
   await leaveAccrualService.ensureAccruals(userId);
   // Leave out this leave's own postings so what it took counts as available.
@@ -106,7 +108,8 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
         restWeekday={restWeekday}
         edit={{
           eventId: event.id,
-          selection: p.usesCr ? "USE_CR" : (p.leaveType ?? LeaveType.CL),
+          // An older leave keeps its type in the title only; the form must not quietly turn it into CL on save.
+          selection: leaveEditSelection(p, event.title),
           startDate: leaveDayKey(start),
           endDate: leaveDayKey(end),
           duration: p.duration ?? "FULL",
@@ -155,7 +158,8 @@ async function TravelEdit({ userId, target }: { userId: string; target: Editable
   };
   const pay = await getPaySettings(userId);
   const journeyKey = leaveDayKey(event.occurredAt);
-  const returnKey = p.returnDate ? leaveDayKey(new Date(p.returnDate)) : journeyKey;
+  const returnDate = parseDate(p.returnDate);
+  const returnKey = returnDate ? leaveDayKey(returnDate) : journeyKey;
   // A claim % that differs from the one worked out from the times was typed in.
   const manualPercent =
     p.claimPercent != null &&

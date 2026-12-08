@@ -160,8 +160,11 @@ function systemHeadline(input: EventCardInput, i18n: I18n): string | null {
     }
     case "MONTHLY_CLAIM_SETTLEMENT": {
       if (input.domain !== "NIGHT_DUTY" && input.domain !== "TRAVEL") return null;
-      if (!validBillMonth(p.year, p.month)) return null;
-      const month = monthLabel({ year: p.year, month: p.month as number }, locale);
+      // A bill saved without its month in the payload still sits on the first of that month.
+      const bill = validBillMonth(p.year, p.month)
+        ? { year: p.year as number, month: p.month as number }
+        : { year: occurredAt.getFullYear(), month: occurredAt.getMonth() + 1 };
+      const month = monthLabel(bill, locale);
       return t(`settlement.title.${input.domain}`, { month });
     }
     case "LEAVE_LEDGER_ADJUSTMENT": {
