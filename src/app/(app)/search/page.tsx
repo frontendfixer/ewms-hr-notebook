@@ -3,16 +3,22 @@ import { eventService } from "@/lib/services/event-service";
 import { EventCard } from "@/components/timeline/event-card";
 import { EventList } from "@/components/timeline/event-row";
 import Link from "next/link";
-import { getT } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
+import { mergeSearchResults, SEARCH_SCAN_LIMIT } from "@/lib/search-text";
+
+const RESULT_LIMIT = 30;
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const userId = await requireUserId();
-  const t = await getT();
-  const { q } = await searchParams;
+  const i18n = await getI18n();
+  const { t } = i18n;
+  const { q: rawQ } = await searchParams;
+  // `?q=a&q=b` arrives as a list: search for the first.
+  const q = Array.isArray(rawQ) ? rawQ[0] : rawQ;
 
   if (!q || q.length < 2) {
     return (
@@ -22,7 +28,13 @@ export default async function SearchPage({
     );
   }
 
-  const events = await eventService.getEvents(userId, { search: q, limit: 30 });
+  // Two ways to match: the stored English title and the user's remarks (the database), and the words the
+  // entries are shown with in this language, so "लीव" or "नाइट ड्यूटी" find entries too.
+  const [stored, recent] = await Promise.all([
+    eventService.getEvents(userId, { search: q, limit: RESULT_LIMIT }),
+    eventService.getEvents(userId, { limit: SEARCH_SCAN_LIMIT }),
+  ]);
+  const events = mergeSearchResults(stored, recent, q, i18n, RESULT_LIMIT);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
