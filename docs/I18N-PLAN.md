@@ -125,6 +125,41 @@ src/i18n/
 `docs/I18N-GLOSSARY.md` is the readable copy of the glossary; `src/i18n/glossary.ts` is the checked copy.
 Change them together.
 
+### Messages from the server (Phase 5 design)
+
+Two ways to translate what an action sends back were weighed: (a) schemas and services return stable keys and
+the client translates them with `useT()`; (b) the action reads the cookie (`getI18n()`) and returns finished text.
+**Chosen: keys travel through the pure code, the action boundary turns them into text (b).**
+
+- Pure code never knows a language. Services, `edit-rules` and the Zod schemas carry a typed `MessageKey`
+  (plus params): services throw `UserError(key, params)` (`src/lib/user-error.ts`), schemas use
+  `message: m("err.…")` (a `PlainKey` helper, so a typo is a compile error), `crEditConflict` returns a
+  `UserError`. A `UserError`'s own `message` is the English text (`tEnglish`), so logs and any caller that
+  does not translate still read sensibly.
+- `run()` in `src/actions/events.ts` is the one place that translates (`errorMessage(error, i18n)` in
+  `src/lib/action-errors.ts`, pure and unit-tested): `UserError` → its key; `ZodError` → the first issue's key,
+  or "Please enter <field>" for a missing value, or "Please check the form"; anything else is logged and shown
+  as a generic message, so an unexpected English `Error.message` can never reach a Hindi screen.
+- Params that name something are held as values and worded where the message is built: a `Date` is formatted with
+  the locale of whoever reads it (Latin digits, D3), and a function `(i18n) => string` words an entry from its own
+  facts (`eventHeadline`), never from its stored English title (D6). A `UserError` builds its English `message`
+  at construction (so the function runs once in English there) and the reader's text at the action boundary
+  (`error.text(i18n)`, a second call in the reader's language). The functions must be side-effect free.
+- Why not (a): `toastResult` is a shared piece (admin builds on it, so it may not import i18n) and would need a
+  `t` threaded through every call site and every `ActionResult` consumer; `ActionResult.error` stays a plain
+  string and the 17 `toastResult` call sites do not change. Both the server and the client read the same cookie, so the
+  language of the error is the language of the page. Success toasts were already translated on the client in
+  Phase 4 (they are not data from the server).
+- `src/actions/admin.ts` is untouched (English, D1); it has its own local `run()`, not the one in `events.ts`.
+- Stored text is unchanged and English (D6, D7): event titles, the CSV, and the app's own remarks on history
+  entries ("Edited by user", "Deleted by user", constants in `src/lib/app-remarks.ts`). Titles are English literals
+  or `tEnglish` text (checked: a CR recorded in Hindi was stored as "CR work (Sunday) — 6 Dec 2026"). Screens
+  never show those two remarks as the user's words (`isAppVoidRemark`).
+- A missing required field is rejected before coercion (`requiredDate`, a blank basic pay): `z.coerce.date()`
+  alone turned a field that was not sent into 1970-01-01 and `z.coerce.number()` turned it into 0.
+- A test fails if a `new Error("…")` with a literal message comes back in the services or the user actions, so a
+  new English error cannot slip in.
+
 ### Why not `[lang]` routes or `next-intl`?
 
 - `[lang]` routing (the pattern in the Next docs) is aimed at public, SEO-driven sites. Here it would
@@ -261,7 +296,8 @@ before that person's time is spent.
   - [x] 4e Reports
   - [x] 4f Account screens
   - [x] 4b–4f council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 4b–4f council outcome")
-- [ ] Phase 5: server messages (+ council check)
+- [x] Phase 5: server messages
+  - [x] Phase 5 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 5 council outcome")
 - [ ] Phase 6: QA and hardening (+ council check)
 
 ### Phase 1 council outcome
@@ -455,3 +491,47 @@ Declined, with reason:
 Flagged for Phase 6: Intl-formatted default dates in pickers could warn about hydration in a browser with older ICU data
 than Node's (not seen; Node and Bun agree on "8 दिस॰ 2026"); add it to the QA list. Hindi strings for the native-speaker
 review are in `docs/I18N-GLOSSARY.md` under Phase 4b–4f.
+
+### Phase 5 council outcome
+
+What changed: see "Messages from the server (Phase 5 design)" in section 3. Verified for real: `next dev` against a local MySQL
+with seeded legacy-shaped rows, headless Chrome at 360 px dark and 1280 px light, Hindi and English: about 45 server
+errors and successes (validation on the CR, night duty, travel, leave, settings, profile, holiday and onboarding forms;
+duplicates; leave overlap and short balance; three CR edit conflicts; a locked entry, a wrong-kind entry and a missing
+one; a wrong claim step; deleting a CR a leave uses; missing pay settings; delete and save toasts). No leftover English,
+no overflow. Not walked: the date-picker popovers' Hindi labels, the HRMS "updated elsewhere" conflict (unit-tested).
+
+Reviewed on the uncommitted diff by Opus 5.5 (high) and GPT Sol 6.2 (high). Neither found a correctness or security problem in
+the design; the findings were data-integrity edges, wording and test strength.
+
+Fixed (each with a regression test in `tests/unit/server-messages.test.ts` or `tests/unit/event-service-errors.test.ts`):
+- A field that was not sent was saved as a value: `z.coerce.date()` turned `null` into 1970-01-01 (CR, night duty, travel,
+  holiday, leave) and a blank basic pay became 0. Required dates and basic pay are now rejected before coercion
+  ("Please enter the work date"); a real 0 is still allowed (Sol, pre-existing).
+- The app's own stored remarks "Edited by user" / "Deleted by user" showed on the entry detail page of a history row (found
+  through search) and, for deletes, in the timeline note. `isAppVoidRemark` (`src/lib/app-remarks.ts`) hides exactly those
+  two on history entries; a user's own words are kept (Sol).
+- A blank or non-numeric rest day said "Please check the form" and a fractional CR validity ("1.5") said "between 1 and 365":
+  now "Please choose your weekly rest day" and "must be a whole number of days" (Sol).
+- A negative claim % said "Amount must be zero or more": own message (Opus).
+- A schema message that names a catalog key needing params would have shown its raw `{date}`: only plain keys count
+  (found while writing the tests), and the no-English-literal guard now catches `.refine(fn, "…")`, `.regex(re, "…")` and
+  `{ message: "…" }` shapes (Opus).
+- Test strength: exact legacy label (`पैटरनिटी लीव — 8 दिस॰`) instead of "no Latin letters", and the real service now
+  raises its CR-in-use and CR-edit-conflict errors in a test with mocked Prisma and a legacy leave (Sol).
+- Hindi: `err.cr.expiresBefore` no longer reads as if the leave were the credit's name; "राशि" like the rest of the app; one
+  verb ("दर्ज करें") across `err.*`; `err.travel.needTimes` is a full sentence.
+- Docs: the design notes now say deferred params run twice (English for the error's own message, the reader's language at
+  the boundary), that stored text is English literals or `tEnglish`, the 17 call sites, admin's own `run()`, and the
+  `english.ts` header; `eventHeadline`'s comment says to pass leave rows only.
+
+Declined, with reason:
+- `err.nd.duplicate` rewording (Sol): the current text already reads right for one or several dates.
+- `err.leave.notEnough` word order (Opus, optional): judgement call, listed for the native-speaker review instead.
+- A test that runs a full successful save with mocked Prisma to assert the stored title (Sol): too much of the service has
+  to be mocked to mean anything; instead a CR recorded under a Hindi cookie in the real database was checked and stored
+  as "CR work (Sunday) — 6 Dec 2026" (English), and a guard test keeps the service on the shared `EDIT_REASON` constant.
+- Narrowing `eventHeadline` to a leave type (Opus nit): its callers pass Prisma rows, so the comment now says leave rows only.
+- Catching `throw Error("…")` without `new` in the guard (Opus): not a pattern this codebase uses.
+
+Flagged for later: Next's own default error page (no `error.tsx`) is English; `Deleted by user` stays the stored delete reason.

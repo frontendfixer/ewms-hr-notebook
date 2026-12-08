@@ -156,3 +156,13 @@ Please check these Hindi choices:
   ("…जब तक नई तारीख और दिन उसे कवर करते हैं, यह उसी लीव के साथ रहेगा।").
 - Wording the council changed to follow this glossary: "Insights" is आँकड़े, "Manage Leaves" is लीव प्रबंधन, and no nuqta anywhere.
   "होलिडे कैलेंडर" (title) still sits next to "छुट्टी" in body text: confirm that pairing.
+
+### Phase 5 (messages from the server)
+
+No new glossary terms. Please check these Hindi choices (all in `src/i18n/messages/hi.ts` under `err.*`):
+- Form errors: "कृपया … दर्ज करें" for a missing field ("कृपया कार्य की तारीख दर्ज करें"), "कृपया फॉर्म जाँच लें" (generic), "अभी सेव नहीं हो पाया — कृपया फिर से कोशिश करें".
+- Duty and leave: "इन तारीखों की नाइट ड्यूटी पहले से दर्ज है: {dates}", "ये तारीखें पहले से दर्ज इस लीव से टकराती हैं: {leave}", "{type} पर्याप्त नहीं: {count} दिन उपलब्ध, {days} चाहिए", "चुनी गई सभी तारीखें रेस्ट डे या छुट्टियाँ हैं — लीव की जरूरत नहीं", "यह लीव कहीं और अपडेट हो चुकी है। पेज रीलोड करें और फिर से कोशिश करें।" ("रीलोड" is the word the update prompt and offline page already use).
+- CR edit conflicts: "“{leave}” इस तारीख से पहले शुरू होती है…", "इस तारीख से क्रेडिट “{leave}” शुरू होने से पहले ही समाप्त हो जाएगा…", "यह क्रेडिट {leaves} में {count} दिन के लिए पहले से इस्तेमाल हो चुका है, इसलिए इससे कम नहीं हो सकता।" (a leave is named like the timeline names it: "सीएल लीव — 12–14 नव॰").
+- Claims and delete: "“{from}” से “{to}” पर नहीं जा सकते", "स्थिति सिर्फ मासिक बिल पर बदली जा सकती है", "पूरे महीने की जगह अलग-अलग एंट्री डिलीट करें", "यह इतिहास का रिकॉर्ड है और डिलीट नहीं हो सकता", "इसकी जगह वह लीव एडिट या डिलीट करें जिसमें यह सीआर इस्तेमाल हुआ".
+- Pay and balances: "एनडीए पे लेवल {max} तक देय है (लेवल {next} केवल एमएसीपी से मिलने पर)…", "डीए % बहुत ज्यादा लग रहा है", "बैलेंस पूरे या आधे दिनों में लिखें", "बैलेंस शून्य या उससे ज्यादा होने चाहिए", "सीआर की वैधता 1 से 365 दिन के बीच होनी चाहिए".
+- "सीआर सिर्फ स्पेशल कैजुअल लीव के साथ इस्तेमाल हो सकता है" names the leave type the app actually uses for a CR leave (the English used to say "compensatory rest leave").
