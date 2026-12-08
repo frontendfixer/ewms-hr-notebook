@@ -16,8 +16,11 @@ import {
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
-import { startOfDay } from "@/lib/utils";
+import { claimStatusLabel } from "@/lib/design-tokens";
+import { crAmountOf, eventHeadline, parseDate } from "@/lib/event-card-display";
+import { leaveEditSelection } from "@/lib/report-text";
+import { getI18n } from "@/i18n/server";
+import { indiaDayStart, startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddCrForm } from "@/components/flows/add-cr-form";
 import { LeaveWizard } from "@/components/flows/leave-wizard";
@@ -42,7 +45,8 @@ async function CrEdit({ userId, target }: { userId: string; target: EditableEven
       edit={{
         eventId: event.id,
         workDate: leaveDayKey(event.occurredAt),
-        amount: Number((credit?.payload as { amount?: number } | undefined)?.amount ?? 1),
+        // An older credit has no payload amount: its "+0.5 CR earned" title is the only record of a half day.
+        amount: credit ? crAmountOf(credit.title, credit.payload as { amount?: number } | undefined) : 1,
         // An entry earned on a rest day stays one if the weekly rest day changes later.
         restDay:
           p.dayKind === "REST_DAY" ||
@@ -55,6 +59,7 @@ async function CrEdit({ userId, target }: { userId: string; target: EditableEven
 
 async function LeaveEdit({ userId, target }: { userId: string; target: EditableEvent }) {
   const { event } = target;
+  const { t } = await getI18n();
   const p = event.payload as {
     leaveType?: LeaveType;
     startDate?: string;
@@ -64,7 +69,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
   };
   const start = startOfDay(new Date(p.startDate ?? event.occurredAt));
   const end = startOfDay(new Date(p.endDate ?? p.startDate ?? event.occurredAt));
-  const today = startOfDay(new Date());
+  const today = indiaDayStart();
 
   await leaveAccrualService.ensureAccruals(userId);
   // Leave out this leave's own postings so what it took counts as available.
@@ -87,7 +92,7 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
   ]);
 
   return (
-    <Suspense fallback={<p className="p-4">Loading...</p>}>
+    <Suspense fallback={<p className="p-4">{t("common.loading")}</p>}>
       <LeaveWizard
         credits={credits.map((c) => ({
           ...c,
@@ -103,7 +108,8 @@ async function LeaveEdit({ userId, target }: { userId: string; target: EditableE
         restWeekday={restWeekday}
         edit={{
           eventId: event.id,
-          selection: p.usesCr ? "USE_CR" : (p.leaveType ?? LeaveType.CL),
+          // An older leave keeps its type in the title only; the form must not quietly turn it into CL on save.
+          selection: leaveEditSelection(p, event.title),
           startDate: leaveDayKey(start),
           endDate: leaveDayKey(end),
           duration: p.duration ?? "FULL",
@@ -152,7 +158,8 @@ async function TravelEdit({ userId, target }: { userId: string; target: Editable
   };
   const pay = await getPaySettings(userId);
   const journeyKey = leaveDayKey(event.occurredAt);
-  const returnKey = p.returnDate ? leaveDayKey(new Date(p.returnDate)) : journeyKey;
+  const returnDate = parseDate(p.returnDate);
+  const returnKey = returnDate ? leaveDayKey(returnDate) : journeyKey;
   // A claim % that differs from the one worked out from the times was typed in.
   const manualPercent =
     p.claimPercent != null &&
@@ -187,6 +194,8 @@ export default async function EditEventPage({
   params: Promise<{ eventId: string }>;
 }) {
   const userId = await requireUserId();
+  const i18n = await getI18n();
+  const { t } = i18n;
   const { eventId } = await params;
 
   const found = await prisma.workEvent.findFirst({
@@ -219,17 +228,16 @@ export default async function EditEventPage({
   // Edits go through even when money is billed or CR is spent; say what they touch.
   const notes: string[] = [];
   if (target.claimStatus && target.claimStatus !== "DRAFT") {
-    const label = CLAIM_STATUS_LABELS[target.claimStatus] ?? target.claimStatus;
-    notes.push(
-      `This entry is in a monthly bill marked "${label}". Saving changes the bill's total.` +
-        (target.claimStatus === "PAID"
-          ? " If the amount goes up or it moves to another month, the bill reopens for the difference."
-          : ""),
-    );
+    const status = claimStatusLabel(target.claimStatus, t);
+    notes.push(t(target.claimStatus === "PAID" ? "edit.note.billedPaid" : "edit.note.billed", { status }));
   }
   if (target.crUsedBy) {
+    const leave = target.crUsedBy.leave;
     notes.push(
-      `This CR is used by “${target.crUsedBy}”. It stays with that leave as long as the new date and days still cover it.`,
+      t("edit.note.crUsed", {
+        // Named from the leave's own facts, not the English title stored with it (D6).
+        leave: eventHeadline(leave, i18n),
+      }),
     );
   }
 
@@ -241,14 +249,14 @@ export default async function EditEventPage({
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to entry
+          {t("edit.back")}
         </Link>
       </div>
       {form ?? (
         <Card className="mx-auto max-w-lg">
           <CardContent className="flex items-start gap-3 p-4 text-sm">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <p>{target.reason ?? "This entry can't be edited"}</p>
+            <p>{t("edit.locked")}</p>
           </CardContent>
         </Card>
       )}
@@ -261,11 +269,12 @@ export default async function EditEventPage({
       )}
       {form && (
         <p className="mx-auto max-w-lg text-xs text-muted-foreground">
-          Saving replaces this entry. The original stays in your history as
-          &ldquo;Edited&rdquo;.
-          {(target.event.eventType === WorkEventType.NIGHT_DUTY_RECORDED ||
-            target.event.eventType === WorkEventType.TRAVEL_RECORDED) &&
-            " The amount is worked out again with your current pay settings."}
+          {t(
+            target.event.eventType === WorkEventType.NIGHT_DUTY_RECORDED ||
+              target.event.eventType === WorkEventType.TRAVEL_RECORDED
+              ? "edit.replacesRecalc"
+              : "edit.replaces",
+          )}
         </p>
       )}
     </div>

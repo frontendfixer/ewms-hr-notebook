@@ -6,7 +6,9 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { voidEvent } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
+import { DELETE_REASON } from "@/lib/app-remarks";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 type DeleteEventButtonProps = {
   eventId: string;
@@ -23,23 +25,18 @@ export function DeleteEventButton({
   className,
 }: DeleteEventButtonProps) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
 
   const handleDelete = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (
-      !confirm(
-        "Delete this entry? Related credits or ledger changes will be reversed.",
-      )
-    ) {
-      return;
-    }
+    if (!confirm(t("event.deleteConfirm"))) return;
 
     startTransition(async () => {
-      const result = await voidEvent(eventId, "Deleted by user");
-      if (!toastResult(result, "Entry deleted")) return;
+      const result = await voidEvent(eventId, DELETE_REASON);
+      if (!toastResult(result, t("event.deleted"))) return;
       if (redirectTo) {
         router.push(redirectTo);
       } else {
@@ -60,7 +57,7 @@ export function DeleteEventButton({
         )}
       >
         <Trash2 className="h-4 w-4" aria-hidden />
-        {pending ? "Deleting…" : "Delete"}
+        {pending ? t("event.deleting") : t("common.delete")}
       </button>
     );
   }
@@ -74,7 +71,7 @@ export function DeleteEventButton({
       className={className}
     >
       <Trash2 className="h-4 w-4" />
-      {pending ? "Deleting…" : "Delete entry"}
+      {pending ? t("event.deleting") : t("event.deleteEntry")}
     </Button>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
 
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
-import { cn, formatCurrency } from "@/lib/utils";
+import { claimStatusLabel } from "@/lib/design-tokens";
+import { useI18n } from "@/i18n/client";
+import type { Translator } from "@/i18n/translate";
+import { cn, formatCurrency, indiaDayStart } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker, Label } from "@/components/localized-pickers";
 import { revertClaimStatus, transitionClaimStatus } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { formatLocalDateValue } from "@/lib/date-values";
@@ -28,13 +30,12 @@ const steps: ClaimStatus[] = [
 ];
 
 /** The first step is a fact (entries exist), not a pending state. */
-const STEP_LABELS: Partial<Record<ClaimStatus, string>> = {
-  DRAFT: "Entries recorded",
-};
-
-function stepLabel(step: ClaimStatus) {
-  return STEP_LABELS[step] ?? CLAIM_STATUS_LABELS[step];
+function stepLabel(step: ClaimStatus, t: Translator) {
+  return step === "DRAFT" ? t("claim.step.recorded") : claimStatusLabel(step, t);
 }
+
+/** The steps a person can mark; the first step ("entries recorded") is never marked. */
+type StepAction = "BILL_SUBMITTED" | "PASSED" | "PAID";
 
 export type StepDetail = { date?: string; note?: string };
 
@@ -53,14 +54,15 @@ export function StatusTimeline({
   stepDetails?: Partial<Record<ClaimStatus, StepDetail>>;
 }) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [pending, startTransition] = useTransition();
   const currentIdx = steps.indexOf(currentStatus);
-  const today = formatLocalDateValue(new Date());
+  const today = formatLocalDateValue(indiaDayStart());
 
   const undo = () => {
-    if (!confirm("Undo the last status change?")) return;
+    if (!confirm(t("claim.undoConfirm"))) return;
     startTransition(async () => {
-      if (toastResult(await revertClaimStatus(claimEventId), "Status change undone")) {
+      if (toastResult(await revertClaimStatus(claimEventId), t("claim.undone"))) {
         router.refresh();
       }
     });
@@ -101,7 +103,7 @@ export function StatusTimeline({
                   done ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {stepLabel(step)}
+                {stepLabel(step, t)}
               </p>
               {done && detail && (detail.date || detail.note) && (
                 <p className="text-xs text-muted-foreground">
@@ -110,7 +112,7 @@ export function StatusTimeline({
               )}
               {step === "PAID" && shortPaid > 0 && (
                 <p className="text-xs font-medium text-destructive">
-                  Short-paid by {formatCurrency(shortPaid)}
+                  {t("claim.shortPaidBy", { amount: formatCurrency(shortPaid, locale) })}
                 </p>
               )}
               {isNext && (
@@ -118,7 +120,7 @@ export function StatusTimeline({
                   className="mt-2 space-y-2 rounded-xl border border-border p-3"
                   action={async (fd) => {
                     const result = await transitionClaimStatus(fd);
-                    if (toastResult(result, `Marked as ${CLAIM_STATUS_LABELS[step]}`)) {
+                    if (toastResult(result, t(`claim.action.marked.${step as StepAction}`))) {
                       router.refresh();
                     }
                   }}
@@ -127,14 +129,14 @@ export function StatusTimeline({
                   <input type="hidden" name="toStatus" value={step} />
                   {step === "BILL_SUBMITTED" && (
                     <div>
-                      <Label htmlFor="billNumber">Bill / CO7 no. (optional)</Label>
+                      <Label htmlFor="billNumber">{t("claim.field.bill")}</Label>
                       <Input id="billNumber" name="billNumber" />
                     </div>
                   )}
                   {step === "PAID" && (
                     <>
                       <div>
-                        <Label htmlFor="paid-amount">Amount received (₹)</Label>
+                        <Label htmlFor="paid-amount">{t("claim.field.received")}</Label>
                         <Input
                           id="paid-amount"
                           name="amount"
@@ -147,21 +149,26 @@ export function StatusTimeline({
                         />
                       </div>
                       <div>
-                        <Label>Paid on</Label>
+                        <Label>{t("claim.field.paidOn")}</Label>
                         <DatePicker name="paymentDate" defaultValue={today} />
                       </div>
                       <div>
-                        <Label htmlFor="paymentReference">Reference (optional)</Label>
+                        <Label htmlFor="paymentReference">{t("claim.field.reference")}</Label>
                         <Input
                           id="paymentReference"
                           name="paymentReference"
-                          placeholder="Pay slip month / UTR"
+                          placeholder={t("claim.field.referencePlaceholder")}
                         />
                       </div>
                     </>
                   )}
-                  <SubmitButton size="sm" disabled={pending} className="h-10 w-full sm:w-auto">
-                    Mark {CLAIM_STATUS_LABELS[step]}
+                  <SubmitButton
+                    size="sm"
+                    disabled={pending}
+                    pendingLabel={t("common.saving")}
+                    className="h-10 w-full sm:w-auto"
+                  >
+                    {t(`claim.action.mark.${step as StepAction}`)}
                   </SubmitButton>
                 </form>
               )}
@@ -179,7 +186,7 @@ export function StatusTimeline({
           disabled={pending}
         >
           <Undo2 className="h-4 w-4" />
-          Undo last step
+          {t("claim.undoStep")}
         </Button>
       )}
     </div>

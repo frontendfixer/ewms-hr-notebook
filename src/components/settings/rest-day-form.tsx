@@ -2,43 +2,43 @@
 
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label, Select } from "@/components/ui/input";
+import { Select } from "@/components/ui/input";
+import { Label } from "@/components/localized-pickers";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { updateRestDay } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
-import { WEEKDAY_NAMES } from "@/lib/rest-day";
+import { weekdayNames } from "@/lib/rest-day";
+import { useI18n } from "@/i18n/client";
 
 export function RestDayForm({ restWeekday }: { restWeekday: number }) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Weekly rest day</CardTitle>
+        <CardTitle className="text-base">{t("settings.rest.title")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form
           action={async (fd) => {
-            if (toastResult(await updateRestDay(fd), "Rest day saved")) router.refresh();
+            if (toastResult(await updateRestDay(fd), t("settings.rest.saved"))) router.refresh();
           }}
           className="space-y-4"
         >
           <div>
-            <Label htmlFor="restWeekday">Rest day</Label>
+            <Label htmlFor="restWeekday">{t("settings.rest.label")}</Label>
             <Select id="restWeekday" name="restWeekday" defaultValue={String(restWeekday)}>
-              {WEEKDAY_NAMES.map((name, i) => (
+              {weekdayNames(locale).map((name, i) => (
                 <option key={name} value={i}>
                   {name}
                 </option>
               ))}
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
-              Work on this day earns CR automatically, and it is skipped when
-              counting CL and CR leave. Change it if your roster gives you a
-              day other than Sunday. Saved entries keep their day counts until
-              you edit them.
+              {t("settings.rest.hint")}
             </p>
           </div>
-          <SubmitButton>Save</SubmitButton>
+          <SubmitButton pendingLabel={t("common.saving")}>{t("common.save")}</SubmitButton>
         </form>
       </CardContent>
     </Card>

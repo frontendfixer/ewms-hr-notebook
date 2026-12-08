@@ -3,8 +3,11 @@ import {
   timelineStats,
   summarizeEvent,
   totalEvents,
+  type SummaryContext,
   type SummaryEvent,
 } from "@/lib/event-summary";
+import type { TimelineType } from "@/lib/timeline-filters";
+import { EN } from "./i18n-helpers";
 import { isActive, isMoreActive } from "@/lib/nav-routes";
 import {
   barPercents,
@@ -13,6 +16,7 @@ import {
   monthLabel,
   rollUpClaims,
   currentReportMonth,
+  financialYearLabel,
   financialYearOf,
   fyMonthSeries,
   parseReportMonth,
@@ -42,6 +46,13 @@ import {
 } from "@/lib/timeline-filters";
 
 const base = { remarks: null };
+
+// These tests pin the English text; tests/unit/lib-i18n.test.ts covers both languages.
+const summarize = (event: SummaryEvent, ctx?: SummaryContext) => summarizeEvent(event, EN, ctx);
+const statsFor = (type: TimelineType, totals: Parameters<typeof timelineStats>[1]) =>
+  timelineStats(type, totals, EN);
+const waiting = (view: Parameters<typeof waitingNote>[0], now?: Date) => waitingNote(view, EN, now);
+const stepsOf = (view: Parameters<typeof stepDetails>[0]) => stepDetails(view, EN);
 const NOW = new Date("2026-11-08T06:00:00.000Z");
 
 describe("eventKind", () => {
@@ -73,7 +84,7 @@ describe("summarizeEvent night duty", () => {
   };
 
   it("shows time window, night hours, amount, status and the remark", () => {
-    const s = summarizeEvent(event, { claimStatus: "BILL_SUBMITTED" });
+    const s = summarize(event, { claimStatus: "BILL_SUBMITTED" });
     expect(s.headline).toBe("Night duty");
     expect(s.meta).toEqual(["22:00–06:00", "7h 30m night"]);
     expect(s.value).toBe("₹1,234");
@@ -83,7 +94,7 @@ describe("summarizeEvent night duty", () => {
   });
 
   it("omits the pill when no status is known", () => {
-    expect(summarizeEvent(event).pill).toBeUndefined();
+    expect(summarize(event).pill).toBeUndefined();
   });
 });
 
@@ -107,7 +118,7 @@ describe("summarizeEvent travel", () => {
   };
 
   it("builds the route, times, claim % and purpose", () => {
-    const s = summarizeEvent(event, { claimStatus: "PAID" });
+    const s = summarize(event, { claimStatus: "PAID" });
     expect(s.headline).toBe("Jaipur → Kota");
     expect(s.meta).toEqual(["08:30–20:15", "70% claim", "Inspection"]);
     expect(s.value).toBe("₹560");
@@ -115,7 +126,7 @@ describe("summarizeEvent travel", () => {
   });
 
   it("skips a purpose that only repeats the destination", () => {
-    const s = summarizeEvent({
+    const s = summarize({
       ...event,
       payload: { ...(event.payload as object), purpose: "Kota" },
     });
@@ -123,7 +134,7 @@ describe("summarizeEvent travel", () => {
   });
 
   it("shows the return date for an overnight trip", () => {
-    const s = summarizeEvent({
+    const s = summarize({
       ...event,
       payload: {
         ...(event.payload as object),
@@ -135,7 +146,7 @@ describe("summarizeEvent travel", () => {
   });
 
   it("falls back to the title for old entries without a route", () => {
-    const s = summarizeEvent({ ...event, payload: {} });
+    const s = summarize({ ...event, payload: {} });
     expect(s.headline).toBe("Kota");
   });
 });
@@ -159,14 +170,14 @@ describe("summarizeEvent leave", () => {
   };
 
   it("shows type, range and days charged", () => {
-    const s = summarizeEvent(event);
+    const s = summarize(event);
     expect(s.headline).toBe("CL leave");
     expect(s.meta).toEqual(["12–14 Nov"]);
     expect(s.value).toBe("3 days");
   });
 
   it("notes half days and days that were not counted", () => {
-    const s = summarizeEvent({
+    const s = summarize({
       ...event,
       payload: {
         ...(event.payload as object),
@@ -176,12 +187,12 @@ describe("summarizeEvent leave", () => {
         excludedDays: ["2026-11-15T00:00:00.000Z"],
       },
     });
-    expect(s.meta).toEqual(["12 Nov", "First half", "1 not counted"]);
+    expect(s.meta).toEqual(["12 Nov", "First half", "1 day not counted"]);
     expect(s.value).toBe("1 day");
   });
 
   it("labels CR leave and spans month ends", () => {
-    const s = summarizeEvent({
+    const s = summarize({
       ...event,
       payload: {
         ...(event.payload as object),
@@ -195,7 +206,7 @@ describe("summarizeEvent leave", () => {
   });
 
   it("copes with entries that predate the leave payload", () => {
-    const s = summarizeEvent({ ...event, payload: {} });
+    const s = summarize({ ...event, payload: {} });
     expect(s.headline).toContain("CL");
     expect(s.value).toBeUndefined();
   });
@@ -212,7 +223,7 @@ describe("summarizeEvent CR credit", () => {
   });
 
   it("is available well before expiry", () => {
-    const s = summarizeEvent(event("2026-12-31T00:00:00.000Z"), { now: NOW });
+    const s = summarize(event("2026-12-31T00:00:00.000Z"), { now: NOW });
     expect(s.headline).toBe("CR · Sunday");
     expect(s.value).toBe("+1 CR");
     expect(s.pill).toEqual({ label: "Available", tone: "success" });
@@ -220,17 +231,17 @@ describe("summarizeEvent CR credit", () => {
   });
 
   it("warns inside two weeks", () => {
-    const s = summarizeEvent(event("2026-11-20T00:00:00.000Z"), { now: NOW });
+    const s = summarize(event("2026-11-20T00:00:00.000Z"), { now: NOW });
     expect(s.pill).toEqual({ label: "12d left", tone: "warning" });
   });
 
   it("is expired on its expiry date, matching the ledger", () => {
-    const s = summarizeEvent(event("2026-11-08T00:00:00.000Z"), { now: NOW });
+    const s = summarize(event("2026-11-08T00:00:00.000Z"), { now: NOW });
     expect(s.pill?.label).toBe("Expired");
   });
 
   it("shows when it was used and fades", () => {
-    const s = summarizeEvent(event("2026-12-31T00:00:00.000Z"), {
+    const s = summarize(event("2026-12-31T00:00:00.000Z"), {
       now: NOW,
       crUsage: { appliedAt: new Date("2026-09-15T00:00:00.000Z"), used: 1 },
     });
@@ -251,7 +262,7 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
   });
 
   it("shows what is left of a half-used credit instead of calling it used", () => {
-    const s = summarizeEvent(credit(), {
+    const s = summarize(credit(), {
       now: NOW,
       crUsage: { appliedAt: new Date("2026-09-15T00:00:00.000Z"), used: 0.5 },
     });
@@ -261,12 +272,12 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
   });
 
   it("says 1d left on the last valid day", () => {
-    const s = summarizeEvent(credit({ expiresAt: "2026-11-09T00:00:00.000Z" }), { now: NOW });
+    const s = summarize(credit({ expiresAt: "2026-11-09T00:00:00.000Z" }), { now: NOW });
     expect(s.pill).toEqual({ label: "1d left", tone: "warning" });
   });
 
   it("reads the amount from the title of older entries", () => {
-    const s = summarizeEvent(
+    const s = summarize(
       { ...credit(), title: "+0.5 CR earned (expires 31 Dec 2026)", payload: {} },
       { now: NOW },
     );
@@ -276,7 +287,7 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
 
   it("uses India time for the tile of an entry stored at IST midnight", () => {
     // 18:30Z on New Year’s Eve is midnight on 1 January in India.
-    const s = summarizeEvent({
+    const s = summarize({
       ...base,
       domain: "NIGHT_DUTY",
       eventType: "NIGHT_DUTY_RECORDED",
@@ -288,7 +299,7 @@ describe("summarizeEvent CR credit, partial use and edges", () => {
   });
 
   it("shortens the unbilled pill", () => {
-    const s = summarizeEvent(
+    const s = summarize(
       {
         ...base,
         domain: "NIGHT_DUTY",
@@ -331,24 +342,24 @@ describe("totals", () => {
 
   it("labels mixed, pending and single-domain totals", () => {
     const totals = totalEvents(events);
-    expect(timelineStats("all", totals).map(stat => stat.value)).toEqual(["5", "₹1,251", "2.5", "2"]);
-    expect(timelineStats("pending", totals).map(stat => stat.label)).toEqual(["Pending entries", "Unpaid claims", "Leave days"]);
-    expect(timelineStats("all", totals).map(stat => stat.label)).toEqual(["Entries", "Claimed", "Leave days", "CR earned"]);
-    expect(timelineStats("CR", totals).map(stat => stat.label)).toEqual(["Entries", "CR earned"]);
-    expect(timelineStats("LEAVE", totals).map(stat => stat.label)).toEqual(["Entries", "Leave days"]);
-    expect(timelineStats("TRAVEL", totalEvents([])).at(-1)?.value).toBe("₹0");
+    expect(statsFor("all", totals).map(stat => stat.value)).toEqual(["5", "₹1,251", "2.5", "2"]);
+    expect(statsFor("pending", totals).map(stat => stat.label)).toEqual(["Pending entries", "Unpaid claims", "Leave days"]);
+    expect(statsFor("all", totals).map(stat => stat.label)).toEqual(["Entries", "Claimed", "Leave days", "CR earned"]);
+    expect(statsFor("CR", totals).map(stat => stat.label)).toEqual(["Entries", "CR earned"]);
+    expect(statsFor("LEAVE", totals).map(stat => stat.label)).toEqual(["Entries", "Leave days"]);
+    expect(statsFor("TRAVEL", totalEvents([])).at(-1)?.value).toBe("₹0");
     const night = totalEvents([{ eventType: "NIGHT_DUTY_RECORDED", title: "", payload: { nightMinutes: 95 } }]);
-    expect(timelineStats("NIGHT_DUTY", night)[1].value).toBe("1h 35m");
+    expect(statsFor("NIGHT_DUTY", night)[1].value).toBe("1h 35m");
   });
 
   it("keeps big numbers free of float noise and minute overflow", () => {
     const leaves = [0.5, 9.1, 0.2].map(days => ({ eventType: "LEAVE_RECORDED", title: "", payload: { days } }));
-    expect(timelineStats("LEAVE", totalEvents(leaves))[1].value).toBe("9.8");
+    expect(statsFor("LEAVE", totalEvents(leaves))[1].value).toBe("9.8");
     const nights = [59.8, 59.8].map(nightMinutes => ({ eventType: "NIGHT_DUTY_RECORDED", title: "", payload: { nightMinutes, amount: 61728 } }));
-    const night = timelineStats("NIGHT_DUTY", totalEvents(nights));
+    const night = statsFor("NIGHT_DUTY", totalEvents(nights));
     expect(night[1].value).toBe("2h");
     expect(night[2].value).toBe("₹1,23,456");
-    expect(timelineStats("all", { count: 1234, claimAmount: 0, nightMinutes: 0, leaveDays: 0, crEarned: 0 })[0].value).toBe("1,234");
+    expect(statsFor("all", { count: 1234, claimAmount: 0, nightMinutes: 0, leaveDays: 0, crEarned: 0 })[0].value).toBe("1,234");
   });
 });
 
@@ -536,9 +547,11 @@ describe("report summary helpers", () => {
   });
 
   it("finds the financial year for January to March and April onwards", () => {
-    expect(financialYearOf({ year: 2027, month: 2 }).label).toBe("FY 2026-27");
-    expect(financialYearOf({ year: 2026, month: 4 }).label).toBe("FY 2026-27");
-    expect(financialYearOf({ year: 2026, month: 3 }).label).toBe("FY 2025-26");
+    const label = (m: { year: number; month: number }) =>
+      financialYearLabel(financialYearOf(m).startYear, EN.t);
+    expect(label({ year: 2027, month: 2 })).toBe("FY 2026-27");
+    expect(label({ year: 2026, month: 4 })).toBe("FY 2026-27");
+    expect(label({ year: 2026, month: 3 })).toBe("FY 2025-26");
   });
 
   it("buckets money April to March and ignores anything outside the year", () => {
@@ -721,7 +734,7 @@ describe("claim settlement views", () => {
       steps: [ev("b", "BILL_SUBMITTED", "2026-11-08", { to: "BILL_SUBMITTED", billNumber: "B1" })],
       claims,
     });
-    expect(waitingNote(billed, now)).toBe("Billed 12 days ago");
+    expect(waiting(billed, now)).toBe("Billed 12 days ago");
     const passedToday = buildSettlementView({
       settlement,
       steps: [
@@ -730,8 +743,8 @@ describe("claim settlement views", () => {
       ],
       claims,
     });
-    expect(waitingNote(passedToday, now)).toBe("Passed today");
-    expect(waitingNote(buildSettlementView({ settlement, steps: [], claims }), now)).toBeNull();
+    expect(waiting(passedToday, now)).toBe("Passed today");
+    expect(waiting(buildSettlementView({ settlement, steps: [], claims }), now)).toBeNull();
   });
 
   it("treats a month reopened after payment as open again, owing only the new entry", () => {
@@ -784,7 +797,7 @@ describe("claim settlement views", () => {
       ],
       claims,
     });
-    const d = stepDetails(v);
+    const d = stepsOf(v);
     expect(d.BILL_SUBMITTED).toEqual({ date: "10 Nov 2026", note: "Bill B7" });
     expect(d.PAID).toEqual({ date: "20 Nov 2026", note: "₹901.06 received · UTR9" });
     expect(d.PASSED).toBeUndefined();

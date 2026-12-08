@@ -1,41 +1,45 @@
 import Link from "next/link";
 import { ChevronRight, Moon, Train } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CLAIM_PILL_LABELS, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
-import { formatRange } from "@/lib/event-summary";
+import { claimPillLabel, DOMAIN_STYLES, claimStatusVariant } from "@/lib/design-tokens";
+import { getI18n } from "@/i18n/server";
+import type { I18n } from "@/i18n/translate";
 import { waitingNote, type SettlementView } from "@/lib/claim-summary";
-import { cn, formatCurrencyExact, formatShortDate } from "@/lib/utils";
+import { cn, formatCurrencyExact, formatDateRange, formatShortDate } from "@/lib/utils";
 
 const DOMAIN = {
-  NIGHT_DUTY: { icon: Moon, label: "Night duty", unit: "night" },
-  TRAVEL: { icon: Train, label: "Travel", unit: "journey" },
+  NIGHT_DUTY: { icon: Moon, label: "event.nightDuty", count: "claims.row.nightDuty" },
+  TRAVEL: { icon: Train, label: "event.travel", count: "claims.row.travel" },
 } as const;
 
 /** What to show under the headline: the facts a person chasing the bill needs. */
-function metaFor(view: SettlementView): string[] {
+function metaFor(view: SettlementView, i18n: I18n): string[] {
+  const { t, locale } = i18n;
   const meta: string[] = [];
   // Most important first: the narrow middle column clips from the end.
-  const waiting = waitingNote(view);
+  const waiting = waitingNote(view, i18n);
   if (waiting) meta.push(waiting);
   if (view.status === "PAID") {
     const last = view.payments.at(-1);
-    if (view.shortPaid > 0) meta.push(`Short by ${formatCurrencyExact(view.shortPaid)}`);
-    else if (last) meta.push(`Paid ${formatShortDate(last.at)}`);
+    if (view.shortPaid > 0) meta.push(t("claim.row.shortBy", { amount: formatCurrencyExact(view.shortPaid, locale) }));
+    else if (last) meta.push(t("claim.row.paid", { date: formatShortDate(last.at, locale) }));
   } else if (view.paid > 0) {
-    meta.push(`${formatCurrencyExact(view.paid)} received`);
+    meta.push(t("claim.row.received", { amount: formatCurrencyExact(view.paid, locale) }));
   }
-  if (view.firstEntry && view.lastEntry) meta.push(formatRange(view.firstEntry, view.lastEntry));
+  if (view.firstEntry && view.lastEntry) meta.push(formatDateRange(view.firstEntry, view.lastEntry, locale));
   // A reopened (draft again) month no longer has a live bill to show a number for.
-  if (view.bill?.number && view.status !== "DRAFT") meta.push(`Bill ${view.bill.number}`);
+  if (view.bill?.number && view.status !== "DRAFT") meta.push(t("claim.step.bill", { number: view.bill.number }));
   return meta;
 }
 
 /** One monthly bill: what it is, where it stands, and the amount still to come. */
-export function SettlementRow({ view }: { view: SettlementView }) {
-  const { icon: Icon, label, unit } = DOMAIN[view.domain];
+export async function SettlementRow({ view }: { view: SettlementView }) {
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
+  const { icon: Icon, label, count } = DOMAIN[view.domain];
   const styles = DOMAIN_STYLES[view.domain];
   const open = view.outstanding > 0;
-  const meta = metaFor(view);
+  const meta = metaFor(view, i18n);
 
   return (
     <Link
@@ -47,11 +51,10 @@ export function SettlementRow({ view }: { view: SettlementView }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">
-          {label}
+          {t(label)}
           <span className="font-normal text-muted-foreground">
             {" "}
-            · {view.entryCount} {unit}
-            {view.entryCount === 1 ? "" : "s"}
+            · {t(count, { count: view.entryCount })}
           </span>
         </span>
         {meta.length > 0 && (
@@ -67,13 +70,13 @@ export function SettlementRow({ view }: { view: SettlementView }) {
             !open && "font-medium text-muted-foreground",
           )}
         >
-          {formatCurrencyExact(open ? view.outstanding : view.total)}
+          {formatCurrencyExact(open ? view.outstanding : view.total, locale)}
         </span>
         <Badge
           variant={view.shortPaid > 0 ? "critical" : claimStatusVariant(view.status)}
           className="px-2 py-0 text-[11px] leading-5"
         >
-          {view.shortPaid > 0 ? "Short-paid" : (CLAIM_PILL_LABELS[view.status] ?? view.status)}
+          {view.shortPaid > 0 ? t("claim.shortPaid") : claimPillLabel(view.status, t)}
         </Badge>
       </span>
       <ChevronRight className="-mr-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />

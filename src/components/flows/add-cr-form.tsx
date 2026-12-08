@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { Select, Textarea } from "@/components/ui/input";
+import { DatePicker, Label } from "@/components/localized-pickers";
+import { LinkedText } from "@/components/linked-text";
+import { useI18n } from "@/i18n/client";
+import { holidayName } from "@/lib/holiday-names";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DatePicker } from "@/components/ui/date-picker";
 import { formatLocalDateValue, parseLocalDateValue } from "@/lib/date-values";
 import { recordHolidayWork } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
-import { WEEKDAY_NAMES } from "@/lib/rest-day";
+import { weekdayName } from "@/lib/rest-day";
+import { indiaDayStart } from "@/lib/utils";
 
 type AddCrFormProps = {
   /** `yyyy-MM-dd` → holiday name */
@@ -30,7 +33,9 @@ type AddCrFormProps = {
 
 export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrFormProps) {
   const router = useRouter();
-  const yesterday = new Date();
+  const { t, locale } = useI18n();
+  // India's yesterday: the server renders this form in UTC, which is still the day before for hours of each night.
+  const yesterday = indiaDayStart();
   yesterday.setDate(yesterday.getDate() - 1);
   const [workDate, setWorkDate] = useState(
     edit?.workDate ?? formatLocalDateValue(yesterday),
@@ -38,32 +43,31 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
   const [restDay, setRestDay] = useState(edit?.restDay ?? false);
 
   const parsed = parseLocalDateValue(workDate);
-  const isFuture = parsed != null && parsed > new Date();
+  const isFuture = parsed != null && parsed > indiaDayStart();
+  // What kind of day it is, worded as the whole "eligible" message; null for an ordinary day.
   const dayKind = !parsed
     ? null
     : parsed.getDay() === restWeekday
       ? restWeekday === 0
-        ? "Sunday"
-        : `Weekly rest day (${WEEKDAY_NAMES[restWeekday]})`
+        ? t("crForm.eligible.sunday", { day: weekdayName(0, locale) })
+        : t("crForm.eligible.restDay", { day: weekdayName(restWeekday, locale) })
       : holidays[workDate]
-        ? `Holiday — ${holidays[workDate]}`
+        ? t("crForm.eligible.holiday", { name: holidayName(holidays[workDate], t) })
         : null;
 
   return (
     <Card className="mx-auto max-w-lg">
       <CardHeader>
-        <CardTitle>{edit ? "Edit CR" : "Add CR"}</CardTitle>
+        <CardTitle>{edit ? t("crForm.editTitle") : t("crForm.addTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Record any day you worked to earn compensatory rest: your weekly
-          rest day ({WEEKDAY_NAMES[restWeekday]}), a holiday, a rostered rest
-          day or an ordinary working day.
+          {t("crForm.intro", { day: weekdayName(restWeekday, locale) })}
         </p>
       </CardHeader>
       <CardContent>
         <form
           action={async (fd) => {
             const result = await recordHolidayWork(fd);
-            if (!toastResult(result, edit ? "CR updated" : "CR recorded")) return;
+            if (!toastResult(result, edit ? t("crForm.toast.updated") : t("crForm.toast.recorded"))) return;
             router.push(edit ? `/timeline/${result.data?.id}` : "/timeline?filter=CR");
           }}
           className="space-y-4"
@@ -71,7 +75,7 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
           {edit && <input type="hidden" name="replacesEventId" value={edit.eventId} />}
           <div>
             <Label id="cr-work-date-label" required>
-              Work date
+              {t("crForm.workDate")}
             </Label>
             <DatePicker
               aria-labelledby="cr-work-date-label"
@@ -84,12 +88,12 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
             {parsed && (
               <p className="mt-1 text-xs text-muted-foreground">
                 {isFuture
-                  ? "CR can only be recorded after the work is done."
+                  ? t("crForm.future")
                   : dayKind
-                    ? `${dayKind} — eligible for CR.`
+                    ? dayKind
                     : restDay
-                      ? "Rostered rest day — eligible for CR."
-                      : "Working day — this CR will be recorded as working-day duty."}
+                      ? t("crForm.eligible.rostered")
+                      : t("crForm.eligible.working")}
               </p>
             )}
           </div>
@@ -103,50 +107,42 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
                 className="mt-0.5 h-4 w-4 accent-primary"
               />
               <span>
-                This was a rostered rest day (optional)
+                {t("crForm.rostered")}
                 <span className="block text-xs text-muted-foreground">
-                  If your rest day has changed for good,{" "}
-                  <Link href="/settings" className="text-primary underline">
-                    update it in Settings
-                  </Link>
-                  . If it was a holiday,{" "}
-                  <Link href="/settings/holidays" className="text-primary underline">
-                    add it to your holiday calendar
-                  </Link>{" "}
-                  instead.
+                  <LinkedText message={t("crForm.restChanged")} href="/settings" />{" "}
+                  <LinkedText message={t("crForm.wasHoliday")} href="/settings/holidays" />
                 </span>
               </span>
             </label>
           )}
           <div>
             <Label htmlFor="cr-amount" required>
-              CR earned
+              {t("summary.crEarned")}
             </Label>
             <Select id="cr-amount" name="amount" required defaultValue={String(edit?.amount ?? 1)}>
-              <option value="1">Full day (1 CR)</option>
-              <option value="0.5">Half day (0.5 CR)</option>
+              <option value="1">{t("crForm.full")}</option>
+              <option value="0.5">{t("crForm.half")}</option>
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
-              Valid for {expiryDays} days (change in Settings to match your
-              office&apos;s orders).
+              {t("crForm.validFor", { count: expiryDays })}
             </p>
           </div>
           <div>
-            <Label htmlFor="cr-remarks">Remarks</Label>
+            <Label htmlFor="cr-remarks">{t("common.remarks")}</Label>
             <Textarea
               id="cr-remarks"
               name="remarks"
               rows={2}
-              placeholder="Work done, ordered by"
+              placeholder={t("crForm.remarksPlaceholder")}
               defaultValue={edit?.remarks ?? undefined}
             />
           </div>
           <SubmitButton
             className="w-full"
-            pendingLabel={edit ? "Saving…" : "Recording…"}
+            pendingLabel={edit ? t("common.saving") : t("common.recording")}
             disabled={!parsed || isFuture}
           >
-            {edit ? "Save changes" : "Record"}
+            {edit ? t("common.saveChanges") : t("quick.record")}
           </SubmitButton>
         </form>
       </CardContent>

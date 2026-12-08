@@ -75,7 +75,7 @@ export function EventRow({
             />
             <span
               className={cn(
-                "truncate text-sm font-medium",
+                "line-clamp-2 text-sm font-medium",
                 muted && "text-muted-foreground",
               )}
             >
@@ -121,7 +121,8 @@ export function EventRow({
       </Link>
       <EventActions
         id={id}
-        label={`${headline}, ${tile.fullDate}`}
+        headline={headline}
+        fullDate={tile.fullDate}
         editable={editable}
         hrmsStatus={hrmsStatus}
       />

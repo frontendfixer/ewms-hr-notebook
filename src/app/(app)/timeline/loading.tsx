@@ -1,13 +1,15 @@
 import { Card } from "@/components/ui/card";
 import { EventRowSkeleton } from "@/components/timeline/event-row";
+import { getT } from "@/i18n/server";
 
 /** Same shape as the list, so the page doesn't jump when data arrives. */
-export default function TimelineLoading() {
+export default async function TimelineLoading() {
+  const t = await getT();
   return (
     <div
       className="mx-auto min-w-0 max-w-2xl space-y-3"
       role="status"
-      aria-label="Loading timeline"
+      aria-label={t("timeline.loading")}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="h-7 w-24 rounded bg-muted motion-safe:animate-pulse" />

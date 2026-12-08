@@ -1,13 +1,14 @@
-import { LedgerAccount, WorkEventType } from "@/generated/prisma/client";
+import { LedgerAccount, type LeaveType, WorkEventType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 import { settlementCorrelationId } from "@/lib/services/monthly-claim-utils";
-import { LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
-import type { LeaveType } from "@/generated/prisma/client";
-import { formatShortDate } from "@/lib/utils";
+import { leaveTypeShortLabel } from "@/lib/leave-types";
+import { leaveFieldsOf } from "@/lib/report-text";
+import { tEnglish } from "@/i18n/english";
+import { formatShortDate, indiaDayStart } from "@/lib/utils";
 
-import { financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
+import { financialYearLabel, financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
 import type { ReportMonth } from "@/lib/report-types";
 
 export type { ReportMonth };
@@ -27,7 +28,12 @@ export type TaRow = {
   date: Date;
   route: string;
   purpose: string;
+  /** English "09:00–18:00" text for the CSV; screens build theirs from the times below. */
   away: string;
+  departureTime: string | null;
+  returnTime: string | null;
+  /** Set when the journey ended on another day. */
+  returnDate: string | null;
   claimPercent: number;
   dailyRate: number;
   amount: number;
@@ -36,7 +42,9 @@ export type TaRow = {
 
 export type CrRow = {
   workDate: Date;
+  /** The English label stored with the credit; screens name the day from it and `dayKind`. */
   dayLabel: string;
+  dayKind?: string;
   earned: number;
   expiresAt: Date | null;
   used: number;
@@ -45,7 +53,10 @@ export type CrRow = {
 };
 
 export type LeaveRow = {
+  /** English short name for the CSV; screens name the leave from `leaveType` and `usesCr`. */
   type: string;
+  leaveType: LeaveType | null;
+  usesCr: boolean;
   startDate: Date;
   endDate: Date;
   days: number;
@@ -96,6 +107,13 @@ async function settlementInfo(
   return { id: settlement.id, status: s.status, total: s.total, paid: s.paid, outstanding: s.outstanding };
 }
 
+/** The day a journey ended, when the stored value is a real date; anything else reads as the same day. */
+function validReturnDate(value: unknown): Date | null {
+  if (typeof value !== "string" || !value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function awayLabel(
   journeyDate: Date,
   returnDate: string | undefined,
@@ -103,7 +121,7 @@ function awayLabel(
   ret: string | null | undefined,
 ): string {
   if (!dep || !ret) return "";
-  const back = returnDate ? new Date(returnDate) : journeyDate;
+  const back = validReturnDate(returnDate) ?? journeyDate;
   if (back.getTime() === journeyDate.getTime()) return `${dep}–${ret}`;
   return `${formatShortDate(journeyDate)} ${dep} – ${formatShortDate(back)} ${ret}`;
 }
@@ -156,6 +174,9 @@ export const reportService = {
           route: [p.from, p.to].filter(Boolean).join(" → "),
           purpose: (p.purpose as string | undefined) ?? "",
           away: awayLabel(e.occurredAt, p.returnDate as string | undefined, dep, ret),
+          departureTime: dep ?? null,
+          returnTime: ret ?? null,
+          returnDate: validReturnDate(p.returnDate) ? (p.returnDate as string) : null,
           claimPercent: (p.claimPercent as number | undefined) ?? 0,
           dailyRate:
             (p.dailyRate as number | undefined) ?? (p.taBaseAmount as number | undefined) ?? 0,
@@ -163,10 +184,11 @@ export const reportService = {
           remarks: e.remarks,
         });
       } else {
+        const { leaveType, usesCr } = leaveFieldsOf(p, e.title);
         leaveRows.push({
-          type: p.usesCr
-            ? "CR"
-            : (LEAVE_TYPE_SHORT_LABELS[p.leaveType as LeaveType] ?? String(p.leaveType)),
+          leaveType,
+          usesCr,
+          type: usesCr ? "CR" : leaveType ? leaveTypeShortLabel(leaveType, tEnglish) : "Leave",
           startDate: new Date((p.startDate as string | undefined) ?? e.occurredAt),
           endDate: new Date((p.endDate as string | undefined) ?? e.occurredAt),
           days: (p.days as number | undefined) ?? 0,
@@ -238,7 +260,8 @@ export const reportService = {
       );
     }
 
-    const now = new Date();
+    // A credit ends on a calendar day: compare with India's today, not the UTC server's.
+    const now = indiaDayStart();
     const rows: CrRow[] = [];
     for (const c of credits) {
       const earnedEntry = c.ledgerEntries[0];
@@ -249,7 +272,9 @@ export const reportService = {
       const expired = expiresAt != null && expiresAt <= now;
       rows.push({
         workDate: c.occurredAt,
-        dayLabel: (c.payload as { dayLabel?: string }).dayLabel ?? "",
+        // Stored JSON: anything but a string (a number, null) reads as "no label".
+        dayLabel: typeof (c.payload as { dayLabel?: unknown }).dayLabel === "string" ? (c.payload as { dayLabel: string }).dayLabel : "",
+        dayKind: (c.payload as { dayKind?: string }).dayKind,
         earned,
         expiresAt,
         used,
@@ -330,7 +355,9 @@ export const reportService = {
       }
     }
     return {
-      label: fy.label,
+      // English for the statement; screens build the name in the user's language from `startYear`.
+      startYear: fy.startYear,
+      label: financialYearLabel(fy.startYear, tEnglish),
       nda: round2(nda),
       ta: round2(ta),
       nights,

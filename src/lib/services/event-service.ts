@@ -6,10 +6,11 @@ import {
   LeaveType,
   Prisma,
   WorkEventType,
+  type WorkEvent,
 } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
-import { addDays, eachDayInclusive, formatDate, startOfDay } from "@/lib/utils";
+import { addDays, eachDayInclusive, formatDate, indiaDayStart, startOfDay } from "@/lib/utils";
 import { isRestWeekday } from "@/lib/rest-day";
 import {
   calculateNda,
@@ -41,9 +42,13 @@ import { claimStatusService } from "@/lib/services/claim-status-service";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { monthlyClaimService, replacedClaimOf } from "@/lib/services/monthly-claim-service";
-import { isBalanceDeductingLeaveType, LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
-import { CLAIM_STATUS_LABELS } from "@/lib/design-tokens";
+import { isBalanceDeductingLeaveType, leaveTypeShortLabel } from "@/lib/leave-types";
+import { tEnglish } from "@/i18n/english";
+import { claimStatusLabel } from "@/lib/design-tokens";
 import { crEditConflict, editLockReason } from "@/lib/edit-rules";
+import { eventHeadline } from "@/lib/event-card-display";
+import { EDIT_REASON } from "@/lib/app-remarks";
+import { UserError } from "@/lib/user-error";
 import {
   carryHrmsOver,
   hrmsStatusOf,
@@ -117,15 +122,19 @@ async function crDayKind(
 
 type Tx = Prisma.TransactionClient;
 
+type VoidAction = "edited" | "deleted";
+const VOID_TITLE_PREFIX: Record<VoidAction, string> = { edited: "Edited", deleted: "Deleted" };
+
 /**
  * Void an event and its children, posting reversing ledger entries. Each void
- * is recorded as an EVENT_VOIDED event titled "<titlePrefix>: <title>".
+ * is recorded as an EVENT_VOIDED event titled "<Edited|Deleted>: <title>" (English, stored), with the
+ * neutral `action` in its payload so screens never need the title to say what happened.
  */
 async function voidTree(
   tx: Tx,
   userId: string,
   eventId: string,
-  titlePrefix: string,
+  action: VoidAction,
   reason?: string,
 ): Promise<void> {
   const event = await tx.workEvent.findFirst({
@@ -140,7 +149,7 @@ async function voidTree(
   });
 
   for (const child of children) {
-    await voidTree(tx, userId, child.id, titlePrefix, reason);
+    await voidTree(tx, userId, child.id, action, reason);
   }
 
   const voidEv = await tx.workEvent.create({
@@ -149,10 +158,10 @@ async function voidTree(
       eventType: WorkEventType.EVENT_VOIDED,
       domain: EventDomain.META,
       occurredAt: new Date(),
-      title: `${titlePrefix}: ${event.title}`,
+      title: `${VOID_TITLE_PREFIX[action]}: ${event.title}`,
       parentEventId: event.id,
       remarks: reason,
-      payload: { voidedEventId: event.id },
+      payload: { voidedEventId: event.id, action },
     },
   });
 
@@ -193,9 +202,6 @@ async function findCrUsage(userId: string, creditIds: string[]) {
   return (await findCrConsumptions(userId, creditIds))[0] ?? null;
 }
 
-const EDIT_TITLE_PREFIX = "Edited";
-const EDIT_REASON = "Edited by user";
-
 type LeavePayload = {
   leaveType?: LeaveType;
   startDate?: string;
@@ -215,11 +221,12 @@ export const eventService = {
     const event = await prisma.workEvent.findFirst({
       where: { id: eventId, userId, voidedAt: null },
     });
-    if (!event) throw new Error("Entry not found");
+    if (!event) throw new UserError("err.entry.notFound");
 
     const none = { claimStatus: null, crUsedBy: null } as {
       claimStatus: ClaimStatus | null;
-      crUsedBy: string | null;
+      /** The leave using this CR (the entry, not its English title, so the page can word it per language). */
+      crUsedBy: { leave: WorkEvent | null } | null;
     };
 
     if (
@@ -241,7 +248,7 @@ export const eventService = {
           })
         : null;
       if (!work) {
-        return { event, credit: null, reason: "This entry can't be edited", ...none };
+        return { event, credit: null, reason: "edit.locked" as const, ...none };
       }
       const credit = await prisma.workEvent.findFirst({
         where: {
@@ -257,7 +264,7 @@ export const eventService = {
         credit,
         reason: editLockReason(work.eventType),
         ...none,
-        crUsedBy: usage ? (usage.parentEvent?.title ?? "a leave") : null,
+        crUsedBy: usage ? { leave: usage.parentEvent } : null,
       };
     }
 
@@ -278,9 +285,9 @@ export const eventService = {
   /** The event to replace, after checking it can be edited as `eventType`. */
   async requireEditable(userId: string, eventId: string, eventType: WorkEventType) {
     const target = await this.getEditTarget(userId, eventId);
-    if (target.reason) throw new Error(target.reason);
+    if (target.reason) throw new UserError(target.reason);
     if (target.event.eventType !== eventType) {
-      throw new Error("This entry is a different kind of record");
+      throw new UserError("err.entry.otherKind");
     }
     return target.event;
   },
@@ -299,8 +306,9 @@ export const eventService = {
       : null;
     const expiryDays = await getCrExpiryDays(userId);
     const workDate = startOfDay(input.workDate);
-    if (workDate > startOfDay(new Date())) {
-      throw new Error("CR can only be recorded after the work is done");
+    // Today in India: the UTC server is still on yesterday until 05:30 IST.
+    if (workDate > indiaDayStart()) {
+      throw new UserError("err.cr.future");
     }
     const day = await crDayKind(userId, workDate, input.restDayConfirmed);
     const amount = input.amount;
@@ -316,7 +324,7 @@ export const eventService = {
         ...(replaced ? { NOT: { id: replaced.id } } : {}),
       },
     });
-    if (existing) throw new Error(`CR already recorded for ${formatDate(workDate)}`);
+    if (existing) throw new UserError("err.cr.duplicate", { date: workDate });
 
     // Leaves that already use the credit being replaced move over to the new
     // one, so the new date and amount have to still cover them.
@@ -334,16 +342,16 @@ export const eventService = {
     const conflict = crEditConflict(
       { earnedOn: workDate, expiresOn: expiresAt, amount },
       consumptions.map((c) => ({
-        leaveTitle: c.parentEvent?.title ?? "a leave",
+        leave: (i18n) => eventHeadline(c.parentEvent, i18n),
         leaveStart: startOfDay(c.occurredAt),
         used: (c.payload as { amount?: number }).amount ?? 1,
       })),
     );
-    if (conflict) throw new Error(conflict);
+    if (conflict) throw conflict;
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const hw = await tx.workEvent.create({
         data: {
@@ -372,7 +380,7 @@ export const eventService = {
           title: `+${amount} CR earned (expires ${formatDate(expiresAt)})`,
           correlationId,
           parentEventId: hw.id,
-          payload: { amount, expiresAt: expiresAt.toISOString(), dayLabel: day.label },
+          payload: { amount, expiresAt: expiresAt.toISOString(), dayLabel: day.label, dayKind: day.kind },
         },
       });
 
@@ -486,7 +494,7 @@ export const eventService = {
     replacesEventId?: string,
   ) {
     if (input.usesCr && input.leaveType !== LeaveType.SPECIAL_CL) {
-      throw new Error("CR can only be used with compensatory rest leave");
+      throw new UserError("err.cr.onlyScl");
     }
     const replaced = replacesEventId
       ? await this.requireEditable(userId, replacesEventId, WorkEventType.LEAVE_RECORDED)
@@ -498,7 +506,7 @@ export const eventService = {
     const count = await this.previewLeaveDays(userId, input);
     const days = count.days;
     if (days <= 0) {
-      throw new Error("All selected dates are rest days or holidays — no leave needed");
+      throw new UserError("err.leave.noDays");
     }
 
     const overlap = await this.findOverlappingLeave(
@@ -509,7 +517,7 @@ export const eventService = {
       replaced?.id,
     );
     if (overlap) {
-      throw new Error(`These dates overlap an existing leave: ${overlap.title}`);
+      throw new UserError("err.leave.overlap", { leave: (i18n) => eventHeadline(overlap, i18n) });
     }
 
     const account = !input.usesCr ? LEAVE_ACCOUNT_MAP[input.leaveType] : undefined;
@@ -518,9 +526,12 @@ export const eventService = {
       const balances = await ledgerService.getBalances(userId, replaced?.id);
       const available = balances[account] ?? 0;
       if (available < days) {
-        throw new Error(
-          `Not enough ${LEAVE_TYPE_SHORT_LABELS[input.leaveType]}: ${available} day(s) available, ${days} needed`,
-        );
+        const leaveType = input.leaveType;
+        throw new UserError("err.leave.notEnough", {
+          type: (i18n) => leaveTypeShortLabel(leaveType, i18n.t),
+          count: available,
+          days,
+        });
       }
     }
 
@@ -545,12 +556,12 @@ export const eventService = {
           : "";
     const leaveTitle = input.usesCr
       ? `CR leave — ${rangeLabel}${halfLabel}`
-      : `${LEAVE_TYPE_SHORT_LABELS[input.leaveType]} leave — ${rangeLabel}${halfLabel}`;
+      : `${leaveTypeShortLabel(input.leaveType, tEnglish)} leave — ${rangeLabel}${halfLabel}`;
 
     return prisma.$transaction(async (tx) => {
       // Void first so CR the old leave used is free again for the allocation.
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       let allocations: { creditEventId: string; amount: number }[] = [];
       if (input.usesCr) {
@@ -563,9 +574,7 @@ export const eventService = {
         );
         if (result.shortfall > 0) {
           const have = days - result.shortfall;
-          throw new Error(
-            `Not enough CR valid on ${formatDate(start)}: ${have} day(s) available, ${days} needed`,
-          );
+          throw new UserError("err.leave.notEnoughCr", { date: start, count: have, days });
         }
         allocations = result.allocations;
       }
@@ -657,15 +666,15 @@ export const eventService = {
         voidedAt: null,
       },
     });
-    if (!leave) throw new Error("Leave not found");
+    if (!leave) throw new UserError("err.leave.notFound");
     if (expectedFrom && hrmsStatusOf(leave.payload) !== expectedFrom) {
-      throw new Error("This leave was updated elsewhere. Refresh and try again.");
+      throw new UserError("err.leave.changed");
     }
     const written = await prisma.workEvent.updateMany({
       where: { id: leave.id, userId, voidedAt: null },
       data: { payload: withHrmsStatus(leave.payload, status) as Prisma.InputJsonObject },
     });
-    if (written.count === 0) throw new Error("Leave not found");
+    if (written.count === 0) throw new UserError("err.leave.notFound");
     return status;
   },
 
@@ -779,20 +788,20 @@ export const eventService = {
       : null;
     const pay = await requirePaySettings(userId);
     if (pay.payLevel != null && pay.payLevel > NDA_MAX_PAY_LEVEL + 1) {
-      throw new Error(
-        `NDA is admissible up to Pay Level ${NDA_MAX_PAY_LEVEL} (Level 8 only through MACP). Your profile says Level ${pay.payLevel}.`,
-      );
+      throw new UserError("err.nd.payLevel", {
+        max: NDA_MAX_PAY_LEVEL,
+        next: NDA_MAX_PAY_LEVEL + 1,
+        level: pay.payLevel,
+      });
     }
     const endDate = input.endDate ?? input.startDate;
     const dates = eachDayInclusive(input.startDate, endDate);
-    if (dates.length === 0) throw new Error("Select at least one date");
-    if (replaced && dates.length > 1) throw new Error("Edit one night at a time");
+    if (dates.length === 0) throw new UserError("err.nd.noDates");
+    if (replaced && dates.length > 1) throw new UserError("err.nd.oneNight");
 
     const probe = calculateNda(pay.basicPay, 0, input.startTime, input.endTime);
     if (probe.nightMinutes === 0) {
-      throw new Error(
-        `No part of ${input.startTime}–${input.endTime} falls between 22:00 and 06:00, so no NDA is due`,
-      );
+      throw new UserError("err.nd.noNight", { start: input.startTime, end: input.endTime });
     }
 
     const existing = await prisma.workEvent.findMany({
@@ -807,15 +816,15 @@ export const eventService = {
     });
 
     if (existing.length > 0) {
-      const taken = existing
-        .map((e) => formatDate(e.occurredAt))
-        .join(", ");
-      throw new Error(`Night duty already recorded for: ${taken}`);
+      const taken = existing.map((e) => e.occurredAt);
+      throw new UserError("err.nd.duplicate", {
+        dates: ({ locale }) => taken.map((d) => formatDate(d, locale)).join(", "),
+      });
     }
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const created = [];
       for (const dutyDate of dates) {
@@ -872,9 +881,7 @@ export const eventService = {
       : null;
     const pay = await getPaySettings(userId);
     if (pay.payLevel == null && pay.taRateOverride == null) {
-      throw new Error(
-        "Set your Pay Level in Settings so the daily allowance rate can be worked out",
-      );
+      throw new UserError("err.travel.payLevel");
     }
     const journeyDate = startOfDay(input.journeyDate);
     const returnDate = startOfDay(input.returnDate ?? input.journeyDate);
@@ -887,7 +894,7 @@ export const eventService = {
       const departure = new Date(journeyDate.getTime() + depMinutes * 60_000);
       const arrival = new Date(returnDate.getTime() + retMinutes * 60_000);
       if (!(arrival > departure)) {
-        throw new Error("Return must be after departure");
+        throw new UserError("err.travel.returnBefore");
       }
       slabs = tourDaySlabs(departure, arrival);
       computedPercent = input.beyond8Km ? tourClaimPercent(departure, arrival) : 0;
@@ -895,7 +902,7 @@ export const eventService = {
 
     const claimPercent = input.claimPercent ?? computedPercent;
     if (claimPercent == null) {
-      throw new Error("Enter departure and return times, or a claim %");
+      throw new UserError("err.travel.needTimes");
     }
 
     const duplicate = await prisma.workEvent.findFirst({
@@ -913,9 +920,7 @@ export const eventService = {
         p.to?.trim().toLowerCase() === input.to.trim().toLowerCase() &&
         (p.departureTime ?? null) === (input.departureTime ?? null)
       ) {
-        throw new Error(
-          `A journey to ${input.to} on ${formatDate(journeyDate)} is already recorded`,
-        );
+        throw new UserError("err.travel.duplicate", { place: input.to, date: journeyDate });
       }
     }
 
@@ -924,7 +929,7 @@ export const eventService = {
 
     return prisma.$transaction(async (tx) => {
       if (replaced) {
-        await voidTree(tx, userId, replaced.id, EDIT_TITLE_PREFIX, EDIT_REASON);
+        await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
       const event = await tx.workEvent.create({
         data: {
@@ -969,21 +974,21 @@ export const eventService = {
     const claim = await prisma.workEvent.findFirst({
       where: { id: input.claimEventId, userId, voidedAt: null },
     });
-    if (!claim) throw new Error("Claim not found");
+    if (!claim) throw new UserError("err.claim.notFound");
 
     if (claim.eventType !== WorkEventType.MONTHLY_CLAIM_SETTLEMENT) {
-      throw new Error(
-        "Status transitions must be performed on monthly settlements",
-      );
+      throw new UserError("err.claim.notMonthly");
     }
 
     const summary = await monthlyClaimService.getSettlementSummary(claim.id);
     const current = summary.status;
     const next = claimStatusService.getNextStatus(current);
     if (next !== input.toStatus) {
-      throw new Error(
-        `Can't move from "${CLAIM_STATUS_LABELS[current]}" to "${CLAIM_STATUS_LABELS[input.toStatus]}"`,
-      );
+      const to = input.toStatus;
+      throw new UserError("err.claim.badStep", {
+        from: (i18n) => claimStatusLabel(current, i18n.t),
+        to: (i18n) => claimStatusLabel(to, i18n.t),
+      });
     }
 
     const eventTypeMap: Partial<Record<ClaimStatus, WorkEventType>> = {
@@ -1058,7 +1063,7 @@ export const eventService = {
         voidedAt: null,
       },
     });
-    if (!settlement) throw new Error("Claim not found");
+    if (!settlement) throw new UserError("err.claim.notFound");
 
     const last = await prisma.workEvent.findFirst({
       where: {
@@ -1069,7 +1074,7 @@ export const eventService = {
       },
       orderBy: { recordedAt: "desc" },
     });
-    if (!last) throw new Error("Nothing to undo");
+    if (!last) throw new UserError("err.claim.nothingToUndo");
     const previous = (last.payload as { from?: ClaimStatus }).from ?? ClaimStatus.DRAFT;
 
     return prisma.$transaction(async (tx) => {
@@ -1081,7 +1086,7 @@ export const eventService = {
           occurredAt: new Date(),
           title: `Undone: ${last.title}`,
           parentEventId: last.id,
-          payload: { voidedEventId: last.id },
+          payload: { voidedEventId: last.id, action: "undone" },
         },
       });
       await tx.workEvent.update({
@@ -1101,20 +1106,20 @@ export const eventService = {
     const root = await prisma.workEvent.findFirst({
       where: { id: eventId, userId, voidedAt: null },
     });
-    if (!root) throw new Error("Event not found");
+    if (!root) throw new UserError("err.entry.notFound");
 
     if (root.eventType === WorkEventType.MONTHLY_CLAIM_SETTLEMENT) {
-      throw new Error("Delete the individual entries instead of the whole month");
+      throw new UserError("err.void.month");
     }
     if (STATUS_EVENT_TYPES.includes(root.eventType)) {
-      throw new Error("Use “Undo last step” on the claim to reverse a status change");
+      throw new UserError("err.void.status");
     }
     // Voiding a void would reverse the reversal and bring the old balance back.
     if (root.eventType === WorkEventType.EVENT_VOIDED) {
-      throw new Error("This is a history record and can't be deleted");
+      throw new UserError("err.void.history");
     }
     if (root.eventType === WorkEventType.CR_CONSUMED) {
-      throw new Error("Edit or delete the leave that used this CR instead");
+      throw new UserError("err.void.crLeave");
     }
 
     let targetId = eventId;
@@ -1139,13 +1144,12 @@ export const eventService = {
           : [];
     const usage = await findCrUsage(userId, creditIds);
     if (usage) {
-      throw new Error(
-        `This CR is used by “${usage.parentEvent?.title ?? "a leave"}”. Delete that leave first.`,
-      );
+      const user = usage.parentEvent;
+      throw new UserError("err.void.crUsed", { leave: (i18n) => eventHeadline(user, i18n) });
     }
 
     return prisma.$transaction(
-      (tx) => voidTree(tx, userId, targetId, "Deleted", reason),
+      (tx) => voidTree(tx, userId, targetId, "deleted", reason),
       INTERACTIVE_TX_OPTIONS,
     );
   },

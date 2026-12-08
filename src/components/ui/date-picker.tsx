@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { CalendarIcon } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, type CalendarProps } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -32,6 +32,12 @@ type DatePickerProps = {
   toYear?: number;
   /** Close popover after a date is chosen. Default: true */
   closeOnSelect?: boolean;
+  /** Text of the button that closes the popover when `closeOnSelect` is false. */
+  doneLabel?: string;
+  /** How the chosen date reads on the button. Defaults to English "7 Dec 2026". */
+  formatDate?: (date: Date) => string;
+  /** `react-day-picker` locale for month and weekday names and the calendar's accessible labels. */
+  calendarLocale?: CalendarProps["locale"];
 };
 
 export function DatePicker({
@@ -49,6 +55,9 @@ export function DatePicker({
   fromYear = 1990,
   toYear = new Date().getFullYear() + 2,
   closeOnSelect = true,
+  doneLabel = "Done",
+  formatDate = formatDisplayDate,
+  calendarLocale,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [uncontrolled, setUncontrolled] = React.useState(defaultValue ?? "");
@@ -74,6 +83,9 @@ export function DatePicker({
               type="button"
               variant="outline"
               disabled={disabled}
+              // A default date is formatted on the server and again in the browser; an older browser's Intl
+              // data can word a month differently, which is a harmless difference, not an error.
+              suppressHydrationWarning
               className={cn(
                 "h-10 w-full justify-start rounded-xl px-3 text-left font-normal",
                 !selected && "text-muted-foreground",
@@ -83,7 +95,7 @@ export function DatePicker({
           }
         >
           <CalendarIcon className="mr-2 h-4 w-4 shrink-0 opacity-60" />
-          {selected ? formatDisplayDate(selected) : placeholder}
+          {selected ? formatDate(selected) : placeholder}
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
@@ -94,6 +106,8 @@ export function DatePicker({
               if (closeOnSelect) setOpen(false);
             }}
             defaultMonth={selected}
+            locale={calendarLocale}
+            numerals="latn"
             captionLayout="dropdown"
             startMonth={new Date(fromYear, 0)}
             endMonth={new Date(toYear, 11)}
@@ -107,7 +121,7 @@ export function DatePicker({
                 className="w-full"
                 onClick={() => setOpen(false)}
               >
-                Done
+                {doneLabel}
               </Button>
             </div>
           )}

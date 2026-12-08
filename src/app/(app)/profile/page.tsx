@@ -4,9 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { getRestWeekday } from "@/lib/user-settings";
+import { getT } from "@/i18n/server";
 
 export default async function ProfilePage() {
   const userId = await requireUserId();
+  const t = await getT();
   const [user, restWeekday] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -19,7 +21,7 @@ export default async function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <h1 className="text-2xl font-bold">Profile</h1>
+      <h1 className="text-2xl font-bold">{t("nav.profile")}</h1>
 
       <Card>
         <CardContent className="flex items-center gap-4 p-6">
@@ -33,7 +35,7 @@ export default async function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Your details</CardTitle>
+          <CardTitle className="text-base">{t("profile.details")}</CardTitle>
         </CardHeader>
         <CardContent>
           <ProfileForm

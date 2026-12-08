@@ -7,6 +7,7 @@ import { summarizeEvent } from "@/lib/event-summary";
 import { requireUserId } from "@/lib/auth-server";
 import { isEditableEventType } from "@/lib/edit-rules";
 import { hrmsStatusOf } from "@/lib/leave-hrms";
+import { getI18n } from "@/i18n/server";
 
 type EventCardProps = {
   id: string;
@@ -49,6 +50,7 @@ export async function EventCard({
 
   const summary = summarizeEvent(
     { domain, eventType, title, occurredAt, remarks, payload },
+    await getI18n(),
     { claimStatus, crUsage },
   );
   return (

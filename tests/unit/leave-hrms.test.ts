@@ -9,6 +9,7 @@ import {
   withHrmsStatus,
 } from "@/lib/leave-hrms";
 import { summarizeEvent } from "@/lib/event-summary";
+import { I18N, LOCALES } from "./i18n-helpers";
 
 const NOW = new Date("2026-12-06T10:00:00.000Z");
 
@@ -27,9 +28,10 @@ describe("hrmsStatusOf", () => {
 
 describe("steps", () => {
   it("offers the next step and the undo", () => {
-    expect(nextHrmsStep("NOT_APPLIED")?.to).toBe("APPLIED");
-    expect(nextHrmsStep("APPLIED")?.to).toBe("PASSED");
-    expect(nextHrmsStep("PASSED")).toBeNull();
+    const { t } = I18N.en;
+    expect(nextHrmsStep("NOT_APPLIED", t)).toEqual({ to: "APPLIED", label: "Mark applied" });
+    expect(nextHrmsStep("APPLIED", t)).toEqual({ to: "PASSED", label: "Mark passed" });
+    expect(nextHrmsStep("PASSED", t)).toBeNull();
     expect(previousHrmsStatus("NOT_APPLIED")).toBeNull();
     expect(previousHrmsStatus("APPLIED")).toBe("NOT_APPLIED");
     expect(previousHrmsStatus("PASSED")).toBe("APPLIED");
@@ -125,19 +127,26 @@ describe("summarizeHrms", () => {
   });
 });
 
-describe("leave rows on the timeline", () => {
+describe.each(LOCALES)("leave rows on the timeline (%s)", (locale) => {
   const event = (payload: object) =>
-    summarizeEvent({
-      domain: "LEAVE",
-      eventType: "LEAVE_RECORDED",
-      title: "CL leave — 12 Nov",
-      occurredAt: new Date("2026-11-12T00:00:00.000Z"),
-      payload: { leaveType: "CL", startDate: "2026-11-12T00:00:00.000Z", days: 1, ...payload },
-    });
+    summarizeEvent(
+      {
+        domain: "LEAVE",
+        eventType: "LEAVE_RECORDED",
+        title: "CL leave — 12 Nov",
+        occurredAt: new Date("2026-11-12T00:00:00.000Z"),
+        payload: { leaveType: "CL", startDate: "2026-11-12T00:00:00.000Z", days: 1, ...payload },
+      },
+      I18N[locale],
+    );
+  const labels = {
+    en: ["Not applied", "Applied", "Passed"],
+    hi: ["अप्लाई नहीं", "अप्लाई किया", "पास"],
+  }[locale];
 
   it("shows the HRMS status as the pill", () => {
-    expect(event({}).pill).toEqual({ label: "Not applied", tone: "warning" });
-    expect(event({ hrms: { status: "APPLIED" } }).pill).toEqual({ label: "Applied", tone: "info" });
-    expect(event({ hrms: { status: "PASSED" } }).pill).toEqual({ label: "Passed", tone: "success" });
+    expect(event({}).pill).toEqual({ label: labels[0], tone: "warning" });
+    expect(event({ hrms: { status: "APPLIED" } }).pill).toEqual({ label: labels[1], tone: "info" });
+    expect(event({ hrms: { status: "PASSED" } }).pill).toEqual({ label: labels[2], tone: "success" });
   });
 });

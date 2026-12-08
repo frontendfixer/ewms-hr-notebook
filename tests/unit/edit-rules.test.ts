@@ -47,8 +47,8 @@ describe("editLockReason", () => {
   });
 
   it("locks types that can't be edited", () => {
-    expect(editLockReason("EVENT_VOIDED")).not.toBeNull();
-    expect(editLockReason("BILL_SUBMITTED")).not.toBeNull();
+    expect(editLockReason("EVENT_VOIDED")).toBe("edit.locked");
+    expect(editLockReason("BILL_SUBMITTED")).toBe("edit.locked");
   });
 });
 
@@ -81,7 +81,7 @@ describe("editKeepsBilling", () => {
 
 describe("crEditConflict", () => {
   const d = (m: number, day: number, year = 2026) => new Date(year, m - 1, day);
-  const use = { leaveTitle: "CR leave — 3 Nov 2026", leaveStart: d(11, 3), used: 1 };
+  const use = { leave: "CR leave — 3 Nov 2026", leaveStart: d(11, 3), used: 1 };
 
   it("allows any edit while no leave uses the credit", () => {
     expect(
@@ -100,20 +100,20 @@ describe("crEditConflict", () => {
   });
 
   it("blocks a date after the leave starts", () => {
-    expect(
-      crEditConflict({ earnedOn: d(11, 10), expiresOn: d(2, 8, 2027), amount: 1 }, [use]),
-    ).toContain("starts before this date");
+    const conflict = crEditConflict({ earnedOn: d(11, 10), expiresOn: d(2, 8, 2027), amount: 1 }, [use]);
+    expect(conflict?.key).toBe("err.cr.startsBefore");
+    expect(conflict?.message).toContain("starts before this date");
   });
 
   it("blocks a date that expires on or before the leave starts", () => {
-    expect(
-      crEditConflict({ earnedOn: d(8, 3), expiresOn: d(11, 3), amount: 1 }, [use]),
-    ).toContain("expire before");
+    const conflict = crEditConflict({ earnedOn: d(8, 3), expiresOn: d(11, 3), amount: 1 }, [use]);
+    expect(conflict?.key).toBe("err.cr.expiresBefore");
+    expect(conflict?.message).toContain("expire before");
   });
 
   it("blocks fewer days than the leaves already take", () => {
-    expect(
-      crEditConflict({ earnedOn: d(10, 5), expiresOn: d(1, 3, 2027), amount: 0.5 }, [use]),
-    ).toContain("can't be less");
+    const conflict = crEditConflict({ earnedOn: d(10, 5), expiresOn: d(1, 3, 2027), amount: 0.5 }, [use]);
+    expect(conflict?.key).toBe("err.cr.tooLittle");
+    expect(conflict?.message).toContain("can't be less");
   });
 });

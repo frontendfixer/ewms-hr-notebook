@@ -1,3 +1,6 @@
+import type { I18n } from "@/i18n/translate";
+import { UserError } from "@/lib/user-error";
+
 /**
  * Entries a user records directly. CR is edited through the credit the cards
  * show, or the holiday-work event behind it. Everything else on record is
@@ -16,9 +19,9 @@ export function isEditableEventType(eventType: string): boolean {
   return EDITABLE_EVENT_TYPES.has(eventType);
 }
 
-/** Why an entry can't be edited, or null when it can. */
-export function editLockReason(eventType: string): string | null {
-  return isEditableEventType(eventType) ? null : "This entry can't be edited";
+/** Why an entry can't be edited, as a message key (the page words it), or null when it can. */
+export function editLockReason(eventType: string): "edit.locked" | null {
+  return isEditableEventType(eventType) ? null : "edit.locked";
 }
 
 /**
@@ -38,8 +41,8 @@ export function editKeepsBilling(
 }
 
 export type CrUse = {
-  /** Title of the leave using the credit. */
-  leaveTitle: string;
+  /** The leave using the credit, worded in the reader's language (see `eventHeadline`). */
+  leave: string | ((i18n: I18n) => string);
   leaveStart: Date;
   /** Days of the credit that leave takes. */
   used: number;
@@ -54,19 +57,16 @@ export type CrUse = {
 export function crEditConflict(
   credit: { earnedOn: Date; expiresOn: Date; amount: number },
   uses: CrUse[],
-): string | null {
+): UserError | null {
   for (const use of uses) {
-    if (credit.earnedOn > use.leaveStart) {
-      return `“${use.leaveTitle}” starts before this date. Edit or delete that leave first.`;
-    }
-    if (credit.expiresOn <= use.leaveStart) {
-      return `This date would make the credit expire before “${use.leaveTitle}” starts. Edit or delete that leave first.`;
-    }
+    if (credit.earnedOn > use.leaveStart) return new UserError("err.cr.startsBefore", { leave: use.leave });
+    if (credit.expiresOn <= use.leaveStart) return new UserError("err.cr.expiresBefore", { leave: use.leave });
   }
   const used = Math.round(uses.reduce((sum, u) => sum + u.used, 0) * 100) / 100;
   if (credit.amount < used) {
-    const names = uses.map((u) => `“${u.leaveTitle}”`).join(", ");
-    return `${names} already uses ${used} day${used === 1 ? "" : "s"} of this credit, so it can't be less than that.`;
+    const leaves = (i18n: I18n) =>
+      uses.map((u) => `“${typeof u.leave === "function" ? u.leave(i18n) : u.leave}”`).join(", ");
+    return new UserError("err.cr.tooLittle", { leaves, count: used });
   }
   return null;
 }

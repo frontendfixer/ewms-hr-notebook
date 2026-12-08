@@ -1,7 +1,6 @@
 import { ClaimStatus, WorkEventType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { isSunday } from "@/lib/utils";
-import { format } from "date-fns";
+import { indiaDate, indiaMonthStart, indiaYearStart, isSunday } from "@/lib/utils";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 
@@ -31,7 +30,8 @@ export type YearToDateStats = {
 };
 
 export type InsightsData = {
-  monthLabel: string;
+  /** The current month by number, so a screen can name it in the user's language. */
+  month: { year: number; month: number };
   thisMonth: MonthStats;
   /** CR earned on a weekly or rostered rest day (not a holiday) this year. */
   restDaysWorkedThisYear: number;
@@ -42,17 +42,24 @@ export type InsightsData = {
 };
 
 export const insightService = {
-  async getInsights(userId: string): Promise<InsightsData> {
-    const now = new Date();
-    const yearStart = new Date(now.getFullYear(), 0, 1);
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  /**
+   * "This month" and "this year" are India's, whatever the server clock says: between midnight and
+   * 05:30 IST on the 1st the UTC server still reads the previous month. The bounds are server-local
+   * midnights, the way date-only values are stored.
+   */
+  async getInsights(userId: string, now: Date = new Date()): Promise<InsightsData> {
+    const today = indiaDate(now);
+    const yearStart = indiaYearStart(now);
+    const monthStart = indiaMonthStart(now);
+    const nextMonthStart = indiaMonthStart(now, 1);
+    const nextYearStart = new Date(today.year + 1, 0, 1);
 
     const events = await prisma.workEvent.findMany({
       where: {
         userId,
         voidedAt: null,
-        occurredAt: { gte: yearStart },
+        // Booked leave in a later month or year is not this month's or this year's.
+        occurredAt: { gte: yearStart, lt: nextYearStart },
       },
     });
 
@@ -74,7 +81,7 @@ export const insightService = {
     };
 
     for (const e of events) {
-      const inMonth = e.occurredAt >= monthStart;
+      const inMonth = e.occurredAt >= monthStart && e.occurredAt < nextMonthStart;
 
       if (e.eventType === WorkEventType.HOLIDAY_WORK_RECORDED) {
         const kind = (e.payload as { dayKind?: string } | null)?.dayKind;
@@ -143,12 +150,12 @@ export const insightService = {
       (a, b) => b[1] - a[1],
     )[0];
 
-    const monthsElapsed = Math.max(1, now.getMonth() + 1);
+    const monthsElapsed = Math.max(1, today.month);
     const avgNightDutyPerMonth =
       Math.round((yearToDate.nightDuty / monthsElapsed) * 10) / 10;
 
     return {
-      monthLabel: format(now, "MMMM yyyy"),
+      month: { year: today.year, month: today.month },
       thisMonth,
       restDaysWorkedThisYear: restDaysWorked,
       mostVisited: topDestination?.[0] ?? null,

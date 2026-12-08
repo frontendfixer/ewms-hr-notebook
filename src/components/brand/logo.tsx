@@ -42,8 +42,17 @@ export function LogoTile({ size = "md", className }: { size?: LogoSize; classNam
   );
 }
 
-/** Footer note that this is a private tool, shown at the bottom of the sign-in and setup pages. */
-export function BrandDisclaimer({ className }: { className?: string }) {
+/**
+ * Footer note that this is a private tool, shown at the bottom of the sign-in and setup pages. The
+ * wording comes from the caller (brand pieces are shared with admin, which is English only).
+ */
+export function BrandDisclaimer({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <footer
       className={cn(
@@ -51,24 +60,25 @@ export function BrandDisclaimer({ className }: { className?: string }) {
         className,
       )}
     >
-      EWMS is an independent app for keeping your own work records. It is not
-      an official Indian Railways app, and it is not affiliated with or
-      endorsed by Indian Railways.
+      {children}
       <span className="mt-1 block tabular-nums">{APP_VERSION_LABEL}</span>
     </footer>
   );
 }
 
-/** Tile plus the name, optionally with the tagline; links home unless `href` is null. */
+/** Tile plus the name, optionally with a tagline (the text); links home unless `href` is null. */
 export function Logo({
   size = "md",
-  tagline = false,
+  tagline,
   href = "/home",
+  homeLabel = "EWMS home",
   className,
 }: {
   size?: LogoSize;
-  tagline?: boolean;
+  tagline?: string;
   href?: string | null;
+  /** Accessible name of the link, from the caller (this component is shared with admin). */
+  homeLabel?: string;
   className?: string;
 }) {
   const body = (
@@ -77,14 +87,14 @@ export function Logo({
       <span>
         <span className="block text-base font-bold leading-tight tracking-tight">EWMS</span>
         {tagline && (
-          <span className="block text-xs text-muted-foreground">Personal HR Notebook</span>
+          <span className="block text-xs text-muted-foreground">{tagline}</span>
         )}
       </span>
     </>
   );
   const classes = cn("flex items-center gap-3", className);
   return href ? (
-    <Link href={href} aria-label="EWMS home" className={classes}>
+    <Link href={href} aria-label={homeLabel} className={classes}>
       {body}
     </Link>
   ) : (

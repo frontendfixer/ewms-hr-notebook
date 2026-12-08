@@ -16,6 +16,8 @@ import { Card } from "@/components/ui/card";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
 import type { EventDomain } from "@/generated/prisma/client";
 import { cn, formatCurrency } from "@/lib/utils";
+import { getI18n } from "@/i18n/server";
+import { monthLabel } from "@/lib/report-summary";
 
 function Stat({
   icon: Icon,
@@ -42,8 +44,8 @@ function Stat({
       </span>
       <span className="min-w-0">
         <span className="block text-lg font-bold leading-tight tabular-nums">{value}</span>
-        <span className="block truncate text-xs font-medium">{label}</span>
-        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+        <span className="block break-words text-xs font-medium">{label}</span>
+        <span className="block break-words text-xs text-muted-foreground">{hint}</span>
       </span>
     </Card>
   );
@@ -51,7 +53,9 @@ function Stat({
 
 export default async function InsightsPage() {
   const userId = await requireUserId();
+  const { t, locale } = await getI18n();
   const insights = await insightService.getInsights(userId);
+  const month = monthLabel(insights.month, locale);
   const { yearToDate, thisMonth } = insights;
 
   return (
@@ -59,16 +63,14 @@ export default async function InsightsPage() {
       <header className="flex items-center gap-2 px-1">
         <Link
           href="/reports"
-          aria-label="Back to reports"
+          aria-label={t("insights.back")}
           className="-ml-2 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold leading-tight">Insights</h1>
-          <p className="text-xs text-muted-foreground">
-            Calendar year to date
-          </p>
+          <h1 className="text-lg font-semibold leading-tight">{t("report.insights")}</h1>
+          <p className="text-xs text-muted-foreground">{t("insights.sub")}</p>
         </div>
       </header>
 
@@ -76,43 +78,43 @@ export default async function InsightsPage() {
         <Stat
           icon={Calendar}
           domain="CR"
-          label="Rest days worked"
+          label={t("insights.restDaysWorked")}
           value={String(insights.restDaysWorkedThisYear)}
-          hint="this year"
+          hint={t("insights.thisYear")}
         />
         <Stat
           icon={Award}
           domain="CR"
-          label="CR credits"
+          label={t("insights.crCredits")}
           value={String(yearToDate.crCredits)}
-          hint={`${thisMonth.cr} this month · counts entries`}
+          hint={t("insights.crHint", { count: thisMonth.cr })}
         />
         <Stat
           icon={Moon}
           domain="NIGHT_DUTY"
-          label="Night duties"
+          label={t("insights.nightDuties")}
           value={String(yearToDate.nightDuty)}
-          hint={`${insights.avgNightDutyPerMonth} a month on average`}
+          hint={t("insights.avgNight", { avg: insights.avgNightDutyPerMonth })}
         />
         <Stat
           icon={Train}
           domain="TRAVEL"
-          label="Journeys"
+          label={t("insights.journeys")}
           value={String(yearToDate.travel)}
-          hint={`${thisMonth.travel} this month`}
+          hint={t("insights.thisMonth", { count: thisMonth.travel })}
         />
         <Stat
           icon={Palmtree}
           domain="LEAVE"
-          label="Leave entries"
+          label={t("insights.leaveEntries")}
           value={String(yearToDate.leaveRecords)}
-          hint={`${thisMonth.leave} this month`}
+          hint={t("insights.thisMonth", { count: thisMonth.leave })}
         />
         <Stat
           icon={Wallet}
-          label="Pending claims"
-          value={formatCurrency(thisMonth.pendingAmount)}
-          hint={thisMonth.pendingAmount > 0 ? `not yet received · ${insights.monthLabel}` : `nothing pending · ${insights.monthLabel}`}
+          label={t("insights.pendingClaims")}
+          value={formatCurrency(thisMonth.pendingAmount, locale)}
+          hint={t(thisMonth.pendingAmount > 0 ? "insights.pendingHint" : "insights.nothingPending", { month })}
         />
       </div>
 
@@ -124,7 +126,7 @@ export default async function InsightsPage() {
           <span className="min-w-0">
             <span className="block truncate text-base font-bold leading-tight">{insights.mostVisited}</span>
             <span className="block text-xs text-muted-foreground">
-              Most visited · {insights.mostVisitedCount} trip{insights.mostVisitedCount === 1 ? "" : "s"}
+              {t("insights.mostVisited", { count: insights.mostVisitedCount })}
             </span>
           </span>
         </Card>

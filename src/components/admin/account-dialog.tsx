@@ -272,6 +272,8 @@ export function AccountDialog({
         {children}
       </DialogTrigger>
       <DialogContent
+        // The dialog is portalled to <body>, outside the admin layout's lang="en" wrapper.
+        lang="en"
         // Escape and outside presses go through onOpenChange, which ignores them while pending.
         finalFocus={() => {
           if (triggerRef.current?.isConnected) return true;

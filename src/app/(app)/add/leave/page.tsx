@@ -6,9 +6,11 @@ import { leaveDayKey } from "@/lib/calculations/leave";
 import { getRestWeekday } from "@/lib/user-settings";
 import { LeaveWizard } from "@/components/flows/leave-wizard";
 import { Suspense } from "react";
+import { getT } from "@/i18n/server";
 
 async function LeaveForm() {
   const userId = await requireUserId();
+  const t = await getT();
   await leaveAccrualService.ensureAccruals(userId);
   const [credits, balances, holidays, restWeekday] = await Promise.all([
     // Include credits that may still be valid for a leave dated later.
@@ -18,7 +20,7 @@ async function LeaveForm() {
     getRestWeekday(userId),
   ]);
   return (
-    <Suspense fallback={<p className="p-4">Loading...</p>}>
+    <Suspense fallback={<p className="p-4">{t("common.loading")}</p>}>
       <LeaveWizard
         credits={credits.map((c) => ({
           ...c,

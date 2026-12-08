@@ -7,19 +7,25 @@ import { eventService } from "@/lib/services/event-service";
 import { isEditableEventType } from "@/lib/edit-rules";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isAppVoidRemark } from "@/lib/app-remarks";
 import { DeleteEventButton } from "@/components/timeline/delete-event-button";
-import { Badge, claimStatusBadge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { LeaveHrmsButtons } from "@/components/leaves/leave-hrms-control";
 import {
   HRMS_PILL_TONES,
-  HRMS_STATUS_LABELS,
+  hrmsStatusLabel,
   hrmsStatusOf,
   type HrmsState,
 } from "@/lib/leave-hrms";
 import { formatCurrencyExact, formatDate, cn } from "@/lib/utils";
-import { DOMAIN_LABELS, LEDGER_ACCOUNT_LABELS } from "@/lib/design-tokens";
+import { durationLabel } from "@/lib/event-summary";
+import { billName, billRefOf } from "@/lib/feed-text";
+import { formatEventCardDisplay, parseDate, type EventPayload } from "@/lib/event-card-display";
+import { claimStatusLabel, claimStatusVariant, domainLabel, ledgerAccountLabel } from "@/lib/design-tokens";
+import { getI18n } from "@/i18n/server";
+import type { Translator } from "@/i18n/translate";
 import { domainCardClass, domainLabelClass, eventKind } from "@/lib/domain-styles";
-import { WorkEventType } from "@/generated/prisma/client";
+import { WorkEventType, type EventDomain } from "@/generated/prisma/client";
 import { ArrowLeft, Lock, Pencil } from "lucide-react";
 
 type ClaimPayload = {
@@ -63,11 +69,8 @@ function DetailRows({ rows }: { rows: [string, string | undefined][] }) {
   );
 }
 
-function hoursLabel(minutes?: number) {
-  if (minutes == null) return undefined;
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return m ? `${h} h ${m} min` : `${h} h`;
+function hoursLabel(minutes: number | undefined, t: Translator) {
+  return minutes == null ? undefined : durationLabel(minutes, t);
 }
 
 export default async function EventDetailPage({
@@ -77,6 +80,8 @@ export default async function EventDetailPage({
 }) {
   const userId = await requireUserId();
   const { eventId } = await params;
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
 
   const event = await prisma.workEvent.findFirst({
     where: { id: eventId, userId, voidedAt: null },
@@ -105,49 +110,76 @@ export default async function EventDetailPage({
       ? event.parentEvent
       : null;
 
+  // The service only says whether the entry is locked; the wording is the page's, in the user's language.
   const editLock = isEditableEventType(event.eventType)
     ? (await eventService.getEditTarget(userId, event.id)).reason
     : undefined;
+  const display = formatEventCardDisplay(
+    {
+      domain: event.domain,
+      eventType: event.eventType,
+      title: event.title,
+      occurredAt: event.occurredAt,
+      payload: (event.payload ?? undefined) as EventPayload | undefined,
+    },
+    i18n,
+  );
 
   const kind = eventKind(event);
   const p = event.payload as ClaimPayload;
   const isLeave = event.eventType === WorkEventType.LEAVE_RECORDED;
   const hrmsStatus = hrmsStatusOf(event.payload);
-  const money = (n?: number) => (n != null ? formatCurrencyExact(n) : undefined);
+  const money = (n?: number) => (n != null ? formatCurrencyExact(n, locale) : undefined);
 
   const detailRows: [string, string | undefined][] =
     event.eventType === WorkEventType.NIGHT_DUTY_RECORDED
       ? [
-          ["Duty", p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : "22:00 – 06:00 (assumed)"],
-          ["Night hours", hoursLabel(p.nightMinutes)],
-          ["Paid weightage", p.weightageHours != null ? hoursLabel(p.weightageHours * 60) : undefined],
-          ["Hourly rate", money(p.hourlyRate)],
-          ["Basic used", money(p.ndaBasicPay)],
-          ["DA", p.daPercent != null ? `${p.daPercent}%` : undefined],
-          ["NDA", money(p.amount)],
+          [t("detail.row.duty"), p.startTime && p.endTime ? `${p.startTime} – ${p.endTime}` : t("detail.row.dutyAssumed")],
+          [t("detail.row.nightHours"), hoursLabel(p.nightMinutes, t)],
+          [t("detail.row.weightage"), p.weightageHours != null ? hoursLabel(p.weightageHours * 60, t) : undefined],
+          [t("detail.row.hourlyRate"), money(p.hourlyRate)],
+          [t("detail.row.basicUsed"), money(p.ndaBasicPay)],
+          [t("detail.row.da"), p.daPercent != null ? `${p.daPercent}%` : undefined],
+          [t("detail.row.nda"), money(p.amount)],
         ]
       : event.eventType === WorkEventType.TRAVEL_RECORDED
         ? [
-            ["Route", [p.from, p.to].filter(Boolean).join(" → ")],
-            ["Purpose", p.purpose],
-            ["Left HQ", p.departureTime ? `${formatDate(event.occurredAt)} ${p.departureTime}` : undefined],
-            ["Returned", p.returnTime && p.returnDate ? `${formatDate(p.returnDate)} ${p.returnTime}` : undefined],
-            ["Beyond 8 km", p.beyond8Km == null ? undefined : p.beyond8Km ? "Yes" : "No"],
-            ["Daily rate", money(p.dailyRate ?? p.taBaseAmount)],
-            ["Claim", p.claimPercent != null ? `${p.claimPercent}%` : undefined],
-            ["Amount", money(p.amount)],
+            [t("detail.row.route"), [p.from, p.to].filter(Boolean).join(" → ")],
+            [t("detail.row.purpose"), p.purpose],
+            [t("detail.row.leftHq"), p.departureTime ? t("detail.dateTime", { date: formatDate(event.occurredAt, locale), time: p.departureTime }) : undefined],
+            [t("detail.row.returned"), p.returnTime && parseDate(p.returnDate) ? t("detail.dateTime", { date: formatDate(p.returnDate!, locale), time: p.returnTime }) : undefined],
+            [t("detail.row.beyond8"), p.beyond8Km == null ? undefined : p.beyond8Km ? t("common.yes") : t("common.no")],
+            [t("detail.row.dailyRate"), money(p.dailyRate ?? p.taBaseAmount)],
+            [t("detail.row.claim"), p.claimPercent != null ? `${p.claimPercent}%` : undefined],
+            [t("detail.row.amount"), money(p.amount)],
           ]
         : event.eventType === WorkEventType.LEAVE_RECORDED
           ? [
-              ["Days charged", p.days != null ? String(p.days) : undefined],
+              [t("detail.row.daysCharged"), p.days != null ? String(p.days) : undefined],
               [
-                "Not counted",
+                t("detail.row.notCounted"),
                 p.excludedDays?.length
-                  ? p.excludedDays.map((d) => formatDate(d)).join(", ")
+                  ? p.excludedDays.map((d) => formatDate(d, locale)).join(", ")
                   : undefined,
               ],
             ]
           : [];
+
+  // Entries read from their payload, never from the English title stored with them (D6).
+  const entryName = (e: { domain: EventDomain; eventType: string; title: string; occurredAt: Date; payload: unknown }) =>
+    formatEventCardDisplay(
+      {
+        domain: e.domain,
+        eventType: e.eventType,
+        title: e.title,
+        occurredAt: e.occurredAt,
+        payload: (e.payload ?? undefined) as EventPayload | undefined,
+      },
+      i18n,
+    ).headline;
+  const relatedName = entryName;
+  // A bill is named from its month, validated like on Home: a bad or missing month never throws or shows the stored title.
+  const settlementName = monthlySettlement ? billName(billRefOf(monthlySettlement), i18n) : "";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -156,23 +188,27 @@ export default async function EventDetailPage({
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Timeline
+        {t("nav.timeline")}
       </Link>
       <div className={cn("rounded-xl p-4", domainCardClass(kind))}>
         <p className={cn("text-sm font-medium", domainLabelClass(kind))}>
-          {DOMAIN_LABELS[kind]}
+          {domainLabel(kind, t)}
         </p>
-        <h1 className="text-2xl font-bold">{event.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {formatDate(event.occurredAt)}
-        </p>
+        <h1 className="text-2xl font-bold">{display.headline}</h1>
+        {display.headline !== formatDate(event.occurredAt, locale) && (
+          <p className="text-sm text-muted-foreground">
+            {formatDate(event.occurredAt, locale)}
+          </p>
+        )}
         {isClaim && status && (
-          <div className="mt-2">{claimStatusBadge(status)}</div>
+          <div className="mt-2">
+            <Badge variant={claimStatusVariant(status)}>{claimStatusLabel(status, t)}</Badge>
+          </div>
         )}
         {isLeave && (
           <div className="mt-2">
             <Badge variant={HRMS_PILL_TONES[hrmsStatus]}>
-              {HRMS_STATUS_LABELS[hrmsStatus]}
+              {hrmsStatusLabel(hrmsStatus, t)}
             </Badge>
           </div>
         )}
@@ -181,15 +217,19 @@ export default async function EventDetailPage({
       {isLeave && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">HRMS portal</CardTitle>
+            <CardTitle className="text-base">{t("detail.hrmsPortal")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p className="text-muted-foreground">
               {hrmsStatus === "NOT_APPLIED"
-                ? "Recorded here, but not applied in the HRMS portal yet. Apply it there, then mark it applied."
+                ? t("detail.hrms.NOT_APPLIED")
                 : hrmsStatus === "APPLIED"
-                  ? `Applied in HRMS${p.hrms?.appliedAt ? ` on ${formatDate(p.hrms.appliedAt)}` : ""}. Mark it passed once the leave is sanctioned.`
-                  : `Passed in HRMS${p.hrms?.passedAt ? ` on ${formatDate(p.hrms.passedAt)}` : ""}.`}
+                  ? p.hrms?.appliedAt
+                    ? t("detail.hrms.appliedOn", { date: formatDate(p.hrms.appliedAt, locale) })
+                    : t("detail.hrms.APPLIED")
+                  : p.hrms?.passedAt
+                    ? t("detail.hrms.passedOn", { date: formatDate(p.hrms.passedAt, locale) })
+                    : t("detail.hrms.PASSED")}
             </p>
             <LeaveHrmsButtons eventId={event.id} status={hrmsStatus} />
           </CardContent>
@@ -199,7 +239,7 @@ export default async function EventDetailPage({
       {detailRows.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Details</CardTitle>
+            <CardTitle className="text-base">{t("detail.details")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <DetailRows rows={detailRows} />
@@ -207,7 +247,7 @@ export default async function EventDetailPage({
               <ul className="text-xs text-muted-foreground">
                 {p.slabs.map((d) => (
                   <li key={d.date}>
-                    {formatDate(d.date)}: {d.hours} h away → {d.percent}%
+                    {t("detail.slab", { date: formatDate(d.date, locale), hours: d.hours, percent: d.percent })}
                   </li>
                 ))}
               </ul>
@@ -216,7 +256,7 @@ export default async function EventDetailPage({
         </Card>
       )}
 
-      {event.remarks && (
+      {event.remarks && !isAppVoidRemark(event.eventType, event.remarks) && (
         <Card>
           <CardContent className="p-4 text-sm">{event.remarks}</CardContent>
         </Card>
@@ -226,13 +266,13 @@ export default async function EventDetailPage({
         <Card>
           <CardContent className="flex flex-col gap-2 p-4 text-sm">
             <p className="text-muted-foreground">
-              Billed monthly in {monthlySettlement.title}.
+              {t("detail.billedIn", { name: settlementName })}
             </p>
             <Link
               href={`/claims/${monthlySettlement.id}`}
               className="font-medium text-primary hover:underline"
             >
-              View monthly claim →
+              {t("detail.viewClaim")}
             </Link>
           </CardContent>
         </Card>
@@ -241,15 +281,17 @@ export default async function EventDetailPage({
       {event.ledgerEntries.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Balance impact</CardTitle>
+            <CardTitle className="text-base">{t("detail.balanceImpact")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             {event.ledgerEntries.map((le) => (
               <p key={le.id}>
-                {LEDGER_ACCOUNT_LABELS[le.account] ?? le.account}:{" "}
-                {Number(le.amount) > 0 ? "+" : ""}
-                {Number(le.amount)} day{Math.abs(Number(le.amount)) === 1 ? "" : "s"}
-                {le.expiresAt && ` (valid till ${formatDate(le.expiresAt)})`}
+                {t(le.expiresAt ? "detail.ledgerValid" : "detail.ledger", {
+                  account: ledgerAccountLabel(le.account, t),
+                  signed: `${Number(le.amount) > 0 ? "+" : ""}${Number(le.amount)}`,
+                  count: Math.abs(Number(le.amount)),
+                  date: le.expiresAt ? formatDate(le.expiresAt, locale) : "",
+                })}
               </p>
             ))}
           </CardContent>
@@ -259,11 +301,11 @@ export default async function EventDetailPage({
       {event.childEvents.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Related</CardTitle>
+            <CardTitle className="text-base">{t("detail.related")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {event.childEvents.map((c) => (
-              <p key={c.id}>{c.title}</p>
+              <p key={c.id}>{relatedName(c)}</p>
             ))}
           </CardContent>
         </Card>
@@ -272,7 +314,7 @@ export default async function EventDetailPage({
       {editLock && (
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          {editLock}
+          {t("edit.locked")}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -282,7 +324,7 @@ export default async function EventDetailPage({
             className={buttonVariants({ variant: "outline" })}
           >
             <Pencil className="h-4 w-4" />
-            Edit entry
+            {t("detail.editEntry")}
           </Link>
         )}
         <DeleteEventButton eventId={event.id} redirectTo="/timeline" />

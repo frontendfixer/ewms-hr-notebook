@@ -1,15 +1,31 @@
 import type { TimelineType } from "@/lib/timeline-filters";
-import type { EventDomain, LeaveType } from "@/generated/prisma/client";
-import { CLAIM_PILL_LABELS, CLAIM_STATUS_LABELS, claimStatusVariant } from "@/lib/design-tokens";
+import type { EventDomain } from "@/generated/prisma/client";
+import type { Locale } from "@/i18n/config";
+import type { I18n, Translator } from "@/i18n/translate";
+import { isAppVoidRemark } from "@/lib/app-remarks";
+import { claimPillLabel, claimStatusVariant, domainLabel } from "@/lib/design-tokens";
 import type { STATUS_COLORS } from "@/lib/design-tokens";
-import { formatEventCardDisplay } from "@/lib/event-card-display";
-import { HRMS_PILL_LABELS, HRMS_PILL_TONES, hrmsStatusOf } from "@/lib/leave-hrms";
-import { LEAVE_TYPE_SHORT_LABELS } from "@/lib/leave-types";
+import {
+  crAmountOf,
+  crDayLabel,
+  crExpiryOf,
+  formatEventCardDisplay,
+  legacyTravelRoute,
+  parseDate,
+  type EventPayload,
+} from "@/lib/event-card-display";
+import { hrmsPillLabel, HRMS_PILL_TONES, hrmsStatusOf } from "@/lib/leave-hrms";
+import { isLeaveType, leaveTypeFromTitle, leaveTypeHeadline } from "@/lib/leave-types";
 import {
   APP_TIME_ZONE,
+  cachedDateFormat,
+  dayKey,
   formatCurrency,
   formatDate,
+  formatDateRange,
+  formatNumber,
   formatShortDate,
+  trimNumber,
 } from "@/lib/utils";
 
 export type SummaryTone = keyof typeof STATUS_COLORS;
@@ -49,94 +65,50 @@ export type SummaryContext = {
   now?: Date;
 };
 
-type Payload = {
-  amount?: number;
-  expiresAt?: string;
-  dayLabel?: string;
-  leaveType?: LeaveType;
-  startDate?: string;
-  endDate?: string;
-  duration?: "FULL" | "FIRST_HALF" | "SECOND_HALF";
-  days?: number;
-  excludedDays?: string[];
-  usesCr?: boolean;
-  startTime?: string;
-  endTime?: string;
-  nightMinutes?: number;
-  from?: string;
-  to?: string;
-  purpose?: string;
-  departureTime?: string | null;
-  returnTime?: string | null;
-  returnDate?: string;
-  claimPercent?: number;
-};
+type Payload = EventPayload;
 
-const dayFormat = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  timeZone: APP_TIME_ZONE,
-});
-const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: APP_TIME_ZONE });
-const fullDateFormat = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "full",
-  timeZone: APP_TIME_ZONE,
-});
-const keyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE });
+type TileFormats = { day: Intl.DateTimeFormat; month: Intl.DateTimeFormat; full: Intl.DateTimeFormat };
+const tileFormats = new Map<Locale, TileFormats>();
 
-/** `YYYY-MM-DD` for an instant, as seen in India. */
-function dayKey(date: Date | string): string {
-  return keyFormat.format(new Date(date));
+function tileFormatsFor(locale: Locale): TileFormats {
+  let formats = tileFormats.get(locale);
+  if (!formats) {
+    formats = {
+      day: cachedDateFormat(locale, "day", { day: "numeric", timeZone: APP_TIME_ZONE }),
+      month: cachedDateFormat(locale, "month", { month: "short", timeZone: APP_TIME_ZONE }),
+      full: cachedDateFormat(locale, "full", { dateStyle: "full", timeZone: APP_TIME_ZONE }),
+    };
+    tileFormats.set(locale, formats);
+  }
+  return formats;
 }
 
 function daysBetween(fromKey: string, toKey: string): number {
   return Math.round((Date.parse(toKey) - Date.parse(fromKey)) / 86_400_000);
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-/** Floats from the ledger (0.5 CR, 9.6 h) lose their noise but keep the half. */
-function trim(n: number): string {
-  return String(Math.round(n * 100) / 100);
-}
-
-function minutesLabel(minutes: number): string {
+/** "2h 30m", "45m", "2h": hours and minutes, in the active language. */
+export function durationLabel(minutes: number, t: Translator): string {
   // Round first, so a sum like 119.6 reads "2h", not "1h 60m".
   const total = Math.round(minutes);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m}m`;
-  return m ? `${h}h ${m}m` : `${h}h`;
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours === 0) return t("duration.m", { minutes: rest });
+  return rest ? t("duration.hm", { hours, minutes: rest }) : t("duration.h", { hours });
 }
 
-export function formatRange(start: Date | string, end: Date | string): string {
-  const a = dayKey(start);
-  const b = dayKey(end);
-  if (a === b) return formatShortDate(start);
-  if (a.slice(0, 7) === b.slice(0, 7)) {
-    return `${dayFormat.format(new Date(start))}–${formatShortDate(end)}`;
-  }
-  if (a.slice(0, 4) === b.slice(0, 4)) {
-    return `${formatShortDate(start)} – ${formatShortDate(end)}`;
-  }
-  return `${formatDate(start)} – ${formatDate(end)}`;
-}
-
-function tileFor(date: Date): EventSummary["tile"] {
+function tileFor(date: Date, locale: Locale): EventSummary["tile"] {
+  const formats = tileFormatsFor(locale);
   return {
-    day: dayFormat.format(date),
-    month: monthFormat.format(date),
-    fullDate: fullDateFormat.format(date),
+    day: formats.day.format(date),
+    month: formats.month.format(date),
+    fullDate: formats.full.format(date),
   };
 }
 
-function claimPill(status?: string | null): EventSummary["pill"] {
+function claimPill(status: string | null | undefined, t: Translator): EventSummary["pill"] {
   if (!status) return undefined;
-  return {
-    label: CLAIM_PILL_LABELS[status] ?? CLAIM_STATUS_LABELS[status] ?? status,
-    tone: claimStatusVariant(status),
-  };
+  return { label: claimPillLabel(status, t), tone: claimStatusVariant(status) };
 }
 
 function remarkOf(event: SummaryEvent): string | undefined {
@@ -148,17 +120,20 @@ function summarizeNightDuty(
   event: SummaryEvent,
   p: Payload,
   ctx: SummaryContext,
+  { t, locale }: I18n,
 ): EventSummary {
   const meta: string[] = [];
   if (p.startTime && p.endTime) meta.push(`${p.startTime}–${p.endTime}`);
-  if (p.nightMinutes != null) meta.push(`${minutesLabel(p.nightMinutes)} night`);
+  if (p.nightMinutes != null) {
+    meta.push(t("event.nightHours", { duration: durationLabel(p.nightMinutes, t) }));
+  }
   return {
-    headline: "Night duty",
+    headline: t("event.nightDuty"),
     meta,
-    value: p.amount != null ? formatCurrency(p.amount) : undefined,
-    pill: claimPill(ctx.claimStatus),
+    value: p.amount != null ? formatCurrency(p.amount, locale) : undefined,
+    pill: claimPill(ctx.claimStatus, t),
     note: remarkOf(event),
-    tile: tileFor(event.occurredAt),
+    tile: tileFor(event.occurredAt, locale),
   };
 }
 
@@ -166,91 +141,83 @@ function summarizeTravel(
   event: SummaryEvent,
   p: Payload,
   ctx: SummaryContext,
+  { t, locale }: I18n,
 ): EventSummary {
-  const from = p.from?.trim();
-  const to = p.to?.trim();
-  const legacy = event.title.replace(/^Travel\s*(—|-)?\s*/i, "").trim();
-  const route = from && to ? `${from} → ${to}` : (to ?? (legacy || event.title));
+  const from = p.from?.trim() || undefined;
+  const to = p.to?.trim() || undefined;
+  // Entries saved before the route was in the payload only have it in the title: "Travel — Kota".
+  const route =
+    from && to ? `${from} → ${to}` : (to ?? legacyTravelRoute(event.title) ?? t("event.travel"));
 
   const meta: string[] = [];
   if (p.departureTime && p.returnTime) {
-    const sameDay =
-      !p.returnDate || dayKey(p.returnDate) === dayKey(event.occurredAt);
+    // A return date that is not a date (a damaged row) reads as the same day instead of breaking the page.
+    const returnDate = parseDate(p.returnDate);
+    const sameDay = !returnDate || dayKey(returnDate) === dayKey(event.occurredAt);
     meta.push(
       sameDay
         ? `${p.departureTime}–${p.returnTime}`
-        : `${p.departureTime} → ${formatShortDate(p.returnDate!)} ${p.returnTime}`,
+        : `${p.departureTime} → ${formatShortDate(returnDate, locale)} ${p.returnTime}`,
     );
   } else if (p.departureTime) {
-    meta.push(`Left ${p.departureTime}`);
+    meta.push(t("event.travel.left", { time: p.departureTime }));
   }
-  if (p.claimPercent != null) meta.push(`${trim(p.claimPercent)}% claim`);
+  if (p.claimPercent != null) {
+    meta.push(t("event.travel.claimPercent", { percent: trimNumber(p.claimPercent) }));
+  }
   if (p.purpose && p.purpose.trim() !== to) meta.push(p.purpose.trim());
 
   return {
     headline: route,
     meta,
-    value: p.amount != null ? formatCurrency(p.amount) : undefined,
-    pill: claimPill(ctx.claimStatus),
+    value: p.amount != null ? formatCurrency(p.amount, locale) : undefined,
+    pill: claimPill(ctx.claimStatus, t),
     note: remarkOf(event),
-    tile: tileFor(event.occurredAt),
+    tile: tileFor(event.occurredAt, locale),
   };
 }
 
-/** "CL" becomes "CL leave"; "Paternity leave" and "Joining time" already read well. */
-function leaveHeadline(type: LeaveType): string {
-  const short = LEAVE_TYPE_SHORT_LABELS[type] ?? type;
-  return /leave$|time$/i.test(short) ? short : `${short} leave`;
-}
-
-function summarizeLeave(event: SummaryEvent, p: Payload): EventSummary {
-  const tile = tileFor(event.occurredAt);
+function summarizeLeave(event: SummaryEvent, p: Payload, { t, locale }: I18n): EventSummary {
+  const tile = tileFor(event.occurredAt, locale);
   const days = p.days;
-  const value = days != null ? plural(days, "day") : undefined;
+  const value = days != null ? t("event.days", { count: days }) : undefined;
   // Where the leave stands in HRMS; a leave nobody has marked is "not applied".
   const hrms = hrmsStatusOf(p);
   const pill: EventSummary["pill"] = {
-    label: HRMS_PILL_LABELS[hrms],
+    label: hrmsPillLabel(hrms, t),
     tone: HRMS_PILL_TONES[hrms],
   };
 
-  // Entries saved before the payload carried a leave type only have a title.
-  if (!p.leaveType) {
-    const legacy = formatEventCardDisplay(event.domain, event.title, event.occurredAt, p);
-    return { headline: legacy.headline, meta: [], value, pill, note: remarkOf(event), tile };
-  }
+  // Entries saved before the payload carried a leave type only have it in their (English) title.
+  const fromTitle = isLeaveType(p.leaveType) ? null : leaveTypeFromTitle(event.title);
+  const usesCr = p.usesCr === true || fromTitle === "CR";
+  const type = isLeaveType(p.leaveType) ? p.leaveType : fromTitle && fromTitle !== "CR" ? fromTitle : null;
+  const headline = usesCr
+    ? domainLabel("CR_LEAVE", t)
+    : type
+      ? leaveTypeHeadline(type, t)
+      : domainLabel("LEAVE", t);
 
   const meta: string[] = [];
-  const start = p.startDate ?? event.occurredAt;
-  meta.push(formatRange(start, p.endDate ?? start));
-  if (p.duration === "FIRST_HALF") meta.push("First half");
-  if (p.duration === "SECOND_HALF") meta.push("Second half");
+  const start = parseDate(p.startDate) ?? event.occurredAt;
+  meta.push(formatDateRange(start, parseDate(p.endDate) ?? start, locale));
+  if (p.duration === "FIRST_HALF") meta.push(t("leave.half.first"));
+  if (p.duration === "SECOND_HALF") meta.push(t("leave.half.second"));
   const skipped = p.excludedDays?.length ?? 0;
-  if (skipped > 0) meta.push(`${skipped} not counted`);
+  if (skipped > 0) meta.push(t("leave.notCounted", { count: skipped }));
 
-  return {
-    headline: p.usesCr ? "CR leave" : leaveHeadline(p.leaveType),
-    meta,
-    value,
-    pill,
-    note: remarkOf(event),
-    tile,
-  };
-}
-
-/** Days a CR credit is worth: from the payload, or the "+1 CR earned" title of older entries. */
-function crAmount(title: string, p: Payload): number {
-  return p.amount ?? Number(title.match(/^\+(\d+(?:\.\d+)?)/)?.[1] ?? 1);
+  return { headline, meta, value, pill, note: remarkOf(event), tile };
 }
 
 function summarizeCrCredit(
   event: SummaryEvent,
   p: Payload,
   ctx: SummaryContext,
+  i18n: I18n,
 ): EventSummary {
-  const amount = crAmount(event.title, p);
-  const expiresAt =
-    p.expiresAt ?? event.title.match(/\(expires\s+([^)]+)\)/i)?.[1] ?? null;
+  const { t, locale } = i18n;
+  const amount = crAmountOf(event.title, p);
+  const expiresAt = parseDate(crExpiryOf(event.title, p));
   const usage = ctx.crUsage ?? null;
   const fullyUsed = usage != null && usage.used >= amount;
   const left = usage ? Math.max(0, amount - usage.used) : amount;
@@ -258,61 +225,81 @@ function summarizeCrCredit(
   const meta: string[] = [];
   let pill: EventSummary["pill"];
   if (usage && fullyUsed) {
-    meta.push(`Used on ${formatDate(usage.appliedAt)}`);
-    pill = { label: "Used", tone: "muted" };
+    meta.push(t("cr.usedOn", { date: formatDate(usage.appliedAt, locale) }));
+    pill = { label: t("cr.pill.used"), tone: "muted" };
   } else {
-    if (usage) meta.push(`${trim(usage.used)} used on ${formatDate(usage.appliedAt)}`);
+    if (usage) {
+      meta.push(
+        t("cr.partlyUsedOn", { used: trimNumber(usage.used), date: formatDate(usage.appliedAt, locale) }),
+      );
+    }
     // A credit is valid on dates before its expiry date.
-    const daysLeft =
-      expiresAt && !Number.isNaN(new Date(expiresAt).getTime())
-        ? daysBetween(dayKey(ctx.now ?? new Date()), dayKey(expiresAt))
-        : null;
-    const availableLabel = usage ? `${trim(left)} left` : "Available";
+    const daysLeft = expiresAt ? daysBetween(dayKey(ctx.now ?? new Date()), dayKey(expiresAt)) : null;
+    const availableLabel = usage
+      ? t("cr.pill.left", { left: trimNumber(left) })
+      : t("cr.pill.available");
     if (daysLeft == null) {
       pill = { label: availableLabel, tone: "success" };
     } else if (daysLeft <= 0) {
-      meta.push(`Expired ${formatDate(expiresAt!)}`);
-      pill = { label: "Expired", tone: "critical" };
+      meta.push(t("cr.expired", { date: formatDate(expiresAt!, locale) }));
+      pill = { label: t("cr.pill.expired"), tone: "critical" };
     } else {
-      meta.push(`Expires ${formatDate(expiresAt!)}`);
+      meta.push(t("cr.expires", { date: formatDate(expiresAt!, locale) }));
       pill =
         daysLeft <= 14
-          ? { label: usage ? `${trim(left)} left · ${daysLeft}d` : `${daysLeft}d left`, tone: "warning" }
+          ? {
+              label: usage
+                ? t("cr.pill.leftWithDays", { left: trimNumber(left), days: daysLeft })
+                : t("cr.pill.daysLeft", { days: daysLeft }),
+              tone: "warning",
+            }
           : { label: availableLabel, tone: "success" };
     }
   }
 
   return {
-    headline: p.dayLabel ? `CR · ${p.dayLabel}` : "CR earned",
+    headline: p.dayLabel
+      ? t("cr.headline.day", { day: crDayLabel(p.dayLabel, i18n, p.dayKind) })
+      : t("cr.headline.earned"),
     meta,
-    value: `+${trim(amount)} CR`,
+    value: t("cr.value", { amount: trimNumber(amount) }),
     pill,
     muted: fullyUsed,
-    tile: tileFor(event.occurredAt),
+    tile: tileFor(event.occurredAt, locale),
   };
 }
 
 export function summarizeEvent(
   event: SummaryEvent,
+  i18n: I18n,
   ctx: SummaryContext = {},
 ): EventSummary {
   const p = (event.payload ?? {}) as Payload;
   switch (event.eventType) {
     case "NIGHT_DUTY_RECORDED":
-      return summarizeNightDuty(event, p, ctx);
+      return summarizeNightDuty(event, p, ctx, i18n);
     case "TRAVEL_RECORDED":
-      return summarizeTravel(event, p, ctx);
+      return summarizeTravel(event, p, ctx, i18n);
     case "LEAVE_RECORDED":
-      return summarizeLeave(event, p);
+      return summarizeLeave(event, p, i18n);
     case "CR_CREDIT_ISSUED":
-      return summarizeCrCredit(event, p, ctx);
+      return summarizeCrCredit(event, p, ctx, i18n);
     default:
       return {
-        headline: formatEventCardDisplay(event.domain, event.title, event.occurredAt, p, event.eventType)
-          .headline,
+        headline: formatEventCardDisplay(
+          {
+            domain: event.domain,
+            eventType: event.eventType,
+            title: event.title,
+            occurredAt: event.occurredAt,
+            payload: p,
+          },
+          i18n,
+        ).headline,
         meta: [],
-        note: remarkOf(event),
-        tile: tileFor(event.occurredAt),
+        // The reason stored with an edit or delete is the app's own English, not the user's words.
+        note: isAppVoidRemark(event.eventType, event.remarks) ? undefined : remarkOf(event),
+        tile: tileFor(event.occurredAt, i18n.locale),
       };
   }
 }
@@ -338,7 +325,7 @@ export function totalEvents(
     } else if (e.eventType === "LEAVE_RECORDED") {
       totals.leaveDays += p.days ?? 0;
     } else if (e.eventType === "CR_CREDIT_ISSUED") {
-      totals.crEarned += crAmount(e.title, p);
+      totals.crEarned += crAmountOf(e.title, p);
     }
   }
   return totals;
@@ -347,32 +334,36 @@ export function totalEvents(
 type TimelineStat = { label: string; value: string; domain?: EventDomain };
 
 /** Big-number row above the timeline: totals of every entry the filter matches. */
-export function timelineStats(type: TimelineType, totals: EventTotals): TimelineStat[] {
+export function timelineStats(
+  type: TimelineType,
+  totals: EventTotals,
+  { t, locale }: I18n,
+): TimelineStat[] {
   const stats: TimelineStat[] = [{
-    label: type === "pending" ? "Pending entries" : "Entries",
-    value: totals.count.toLocaleString("en-IN"),
+    label: type === "pending" ? t("stats.pendingEntries") : t("stats.entries"),
+    value: formatNumber(totals.count, locale),
   }];
   if (type === "NIGHT_DUTY") {
-    stats.push({ label: "Night duty", value: minutesLabel(totals.nightMinutes), domain: type });
+    stats.push({ label: t("event.nightDuty"), value: durationLabel(totals.nightMinutes, t), domain: type });
   }
   if (type !== "CR" && type !== "LEAVE") {
     stats.push({
       label: type === "TRAVEL"
-        ? "TA claimed"
+        ? t("stats.taClaimed")
         : type === "NIGHT_DUTY"
-          ? "NDA claimed"
+          ? t("stats.ndaClaimed")
           : type === "pending"
-            ? "Unpaid claims"
-            : "Claimed",
-      value: formatCurrency(totals.claimAmount),
+            ? t("stats.unpaidClaims")
+            : t("stats.claimed"),
+      value: formatCurrency(totals.claimAmount, locale),
       domain: type === "TRAVEL" || type === "NIGHT_DUTY" ? type : undefined,
     });
   }
   if (type === "all" || type === "LEAVE" || type === "pending") {
-    stats.push({ label: "Leave days", value: trim(totals.leaveDays), domain: "LEAVE" });
+    stats.push({ label: t("stats.leaveDays"), value: trimNumber(totals.leaveDays), domain: "LEAVE" });
   }
   if (type === "all" || type === "CR") {
-    stats.push({ label: "CR earned", value: trim(totals.crEarned), domain: "CR" });
+    stats.push({ label: t("cr.headline.earned"), value: trimNumber(totals.crEarned), domain: "CR" });
   }
   return stats;
 }

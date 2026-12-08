@@ -12,6 +12,7 @@ import {
   type AccrualPeriod,
 } from "@/lib/calculations/leave";
 import { getPaySettings } from "@/lib/pay-settings";
+import { indiaDayStart } from "@/lib/utils";
 
 function accrualCorrelationId(period: AccrualPeriod): string {
   return `leave-accrual:${period.kind}:${period.periodKey}`;
@@ -41,7 +42,7 @@ export const leaveAccrualService = {
    * after the latest balance the user set by hand (onboarding or "Update leave
    * balances"), because those balances already include earlier credits.
    */
-  async ensureAccruals(userId: string, asOf: Date = new Date()) {
+  async ensureAccruals(userId: string, asOf: Date = indiaDayStart()) {
     const pay = await getPaySettings(userId);
     if (!pay.autoLeaveCredits) return 0;
 
@@ -83,17 +84,22 @@ export const leaveAccrualService = {
       const before = await balanceBefore(userId, account, period.date);
       let delta: number;
       let title: string;
+      /** What the period credits, kept in the payload so screens need not read the title. */
+      let credited: number;
       let lapsed = 0;
       if (period.kind === "CL_YEAR") {
         delta = pay.clEntitlement - before;
         lapsed = Math.max(0, before);
+        credited = pay.clEntitlement;
         title = `CL for ${period.periodKey}: ${pay.clEntitlement} days`;
       } else if (period.kind === "LAP_HALF") {
         lapsed = Math.max(0, before - LAP_MAX_ACCUMULATION);
         delta = LAP_HALF_YEARLY_CREDIT - lapsed;
+        credited = LAP_HALF_YEARLY_CREDIT;
         title = `LAP credit +${LAP_HALF_YEARLY_CREDIT} (${period.periodKey})`;
       } else {
         delta = LHAP_HALF_YEARLY_CREDIT;
+        credited = LHAP_HALF_YEARLY_CREDIT;
         title = `LHAP credit +${LHAP_HALF_YEARLY_CREDIT} (${period.periodKey})`;
       }
 
@@ -110,6 +116,7 @@ export const leaveAccrualService = {
               type: "accrual",
               kind: period.kind,
               periodKey: period.periodKey,
+              amount: credited,
               balanceBefore: before,
               lapsed,
             },

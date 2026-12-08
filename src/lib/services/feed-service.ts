@@ -4,75 +4,60 @@ import { eventKind } from "@/lib/domain-styles";
 import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
-import { APP_TIME_ZONE, formatCurrency, formatShortDate } from "@/lib/utils";
+import { APP_TIME_ZONE } from "@/lib/utils";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { getPaySettings } from "@/lib/pay-settings";
+import type { SummaryEvent } from "@/lib/event-summary";
+import { billRefOf, daysUntil, type ReminderItem } from "@/lib/feed-text";
+import { indiaMonthStart } from "@/lib/utils";
 import { hrmsStatusOf, summarizeHrms } from "@/lib/leave-hrms";
 import { eventService } from "@/lib/services/event-service";
 
-export type FeedAction = {
-  label: string;
-  href: string;
-};
-
 export type FeedItem =
-  | {
-      type: "REMINDER";
-      priority: "high" | "normal";
-      title: string;
-      body?: string;
-      action?: FeedAction;
-    }
-  | {
-      type: "SUGGESTION";
-      title: string;
-      action?: FeedAction;
-    }
+  | ReminderItem
   | {
       type: "UPCOMING";
-      title: string;
+      /** The holiday's own name, as the user entered it. */
+      name: string;
       date: Date;
     }
   | {
       type: "ACTIVITY";
       id: string;
-      title: string;
       domain: EventDomain;
       kind: EventKind;
       occurredAt: Date;
+      /** The entry itself: the home screen words it in the user's language (D6), never from its stored title. */
+      event: SummaryEvent;
     };
 
+/**
+ * What the user should look at, as facts. Wording lives in `src/lib/feed-text.ts`, so the same feed
+ * reads in either language and nothing stored in English reaches the screen.
+ */
 export const feedService = {
-  async getFeed(userId: string): Promise<FeedItem[]> {
+  /** `now` is the request's one clock: the page uses the same instant for its date and holiday text. */
+  async getFeed(userId: string, now: Date = new Date()): Promise<FeedItem[]> {
     const items: FeedItem[] = [];
 
     const pay = await getPaySettings(userId);
     if (!pay.configured || pay.payLevel == null) {
-      items.push({
-        type: "REMINDER",
-        priority: "high",
-        title: "Add your pay level and basic pay",
-        body: "Needed to work out night duty allowance and daily allowance.",
-        action: { label: "Settings", href: "/settings" },
-      });
+      items.push({ type: "REMINDER", priority: "high", kind: "PAY_SETUP" });
     }
 
     const crCredits = await ledgerService.getAvailableCrCredits(userId);
-    const now = new Date();
     for (const cr of crCredits) {
       if (!cr.expiresAt) continue;
-      const daysLeft = Math.ceil(
-        (cr.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-      );
+      // Calendar days in India, the way the timeline's CR pill counts them.
+      const daysLeft = daysUntil(cr.expiresAt, now);
       if (daysLeft <= 14 && daysLeft > 0) {
         items.push({
           type: "REMINDER",
           priority: daysLeft <= 7 ? "high" : "normal",
-          title: `CR from ${cr.earnedAt ? formatShortDate(cr.earnedAt) : "an earlier date"} expires in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
-          action: {
-            label: "Use It",
-            href: `/add/leave?mode=cr&cr=${cr.creditEventId}`,
-          },
+          kind: "CR_EXPIRING",
+          creditEventId: cr.creditEventId,
+          earnedAt: cr.earnedAt ?? null,
+          daysLeft,
         });
       }
     }
@@ -90,33 +75,18 @@ export const feedService = {
     }));
     const hrms = summarizeHrms(awaitingHrms, todayStart);
     if (hrms.notApplied > 0) {
-      const unapplied = awaitingHrms.filter((l) => l.status === "NOT_APPLIED");
-      const [first] = unapplied;
+      const [first] = awaitingHrms.filter((l) => l.status === "NOT_APPLIED");
       items.push({
         type: "REMINDER",
         // Leave that has already started and still isn't in HRMS is the urgent kind.
         priority: hrms.overdue > 0 ? "high" : "normal",
-        title:
-          hrms.notApplied === 1
-            ? "1 leave isn't applied in HRMS yet"
-            : `${hrms.notApplied} leaves aren't applied in HRMS yet`,
-        body:
-          hrms.notApplied === 1
-            ? first.title
-            : `${first.title} and ${hrms.notApplied - 1} more`,
-        action: { label: "Review", href: "/leaves" },
+        kind: "HRMS_NOT_APPLIED",
+        count: hrms.notApplied,
+        first: { title: first.title, occurredAt: first.occurredAt, payload: first.payload },
       });
     }
     if (hrms.applied > 0) {
-      items.push({
-        type: "REMINDER",
-        priority: "normal",
-        title:
-          hrms.applied === 1
-            ? "1 leave is waiting to be passed in HRMS"
-            : `${hrms.applied} leaves are waiting to be passed in HRMS`,
-        action: { label: "Review", href: "/leaves" },
-      });
+      items.push({ type: "REMINDER", priority: "normal", kind: "HRMS_APPLIED", count: hrms.applied });
     }
 
     const pendingSettlements = await prisma.workEvent.findMany({
@@ -129,10 +99,12 @@ export const feedService = {
       orderBy: { occurredAt: "desc" },
     });
 
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    // A bill is "unbilled" once its month is over, by the calendar in India.
+    const currentMonthStart = indiaMonthStart(now);
     for (const settlement of pendingSettlements) {
       const summary = await monthlyClaimService.getSettlementSummary(settlement.id);
       if (summary.total <= 0) continue;
+      const bill = billRefOf(settlement);
       if (
         summary.status === ClaimStatus.BILL_SUBMITTED ||
         summary.status === ClaimStatus.PASSED
@@ -140,12 +112,9 @@ export const feedService = {
         items.push({
           type: "REMINDER",
           priority: "normal",
-          title: `${settlement.title} is awaiting payment`,
-          body: formatCurrency(summary.outstanding),
-          action: {
-            label: "Update Status",
-            href: `/claims/${settlement.id}`,
-          },
+          kind: "CLAIM_AWAITING_PAYMENT",
+          bill,
+          outstanding: summary.outstanding,
         });
       } else if (
         summary.status === ClaimStatus.DRAFT &&
@@ -155,20 +124,18 @@ export const feedService = {
         items.push({
           type: "REMINDER",
           priority: "normal",
-          title:
-            summary.paid > 0
-              ? `${settlement.title} has new entries to bill`
-              : `${settlement.title} is not billed yet`,
-          body: `${formatCurrency(summary.outstanding)} to claim`,
-          action: { label: "Open", href: `/claims/${settlement.id}` },
+          kind: "CLAIM_UNBILLED",
+          bill,
+          outstanding: summary.outstanding,
+          partlyPaid: summary.paid > 0,
         });
       } else if (summary.shortPaid > 0) {
         items.push({
           type: "REMINDER",
           priority: "normal",
-          title: `${settlement.title} was short-paid`,
-          body: `${formatCurrency(summary.shortPaid)} not received`,
-          action: { label: "Open", href: `/claims/${settlement.id}` },
+          kind: "CLAIM_SHORT_PAID",
+          bill,
+          shortPaid: summary.shortPaid,
         });
       }
     }
@@ -180,11 +147,7 @@ export const feedService = {
       orderBy: { date: "asc" },
     });
     if (nextHoliday) {
-      items.push({
-        type: "UPCOMING",
-        title: `Next holiday: ${nextHoliday.name}`,
-        date: nextHoliday.date,
-      });
+      items.push({ type: "UPCOMING", name: nextHoliday.name, date: nextHoliday.date });
     }
 
     const recent = await prisma.workEvent.findMany({
@@ -208,10 +171,17 @@ export const feedService = {
       items.push({
         type: "ACTIVITY",
         id: e.id,
-        title: e.title,
         domain: e.domain,
         kind: eventKind(e),
         occurredAt: e.occurredAt,
+        event: {
+          domain: e.domain,
+          eventType: e.eventType,
+          title: e.title,
+          occurredAt: e.occurredAt,
+          remarks: e.remarks,
+          payload: e.payload,
+        },
       });
     }
 

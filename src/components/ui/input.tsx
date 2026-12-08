@@ -21,9 +21,14 @@ export const Input = forwardRef<
 export function Label({
   className,
   required,
+  requiredLabel = "(required)",
   children,
   ...props
-}: React.LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
+}: React.LabelHTMLAttributes<HTMLLabelElement> & {
+  required?: boolean;
+  /** Screen-reader text for the asterisk; the caller passes it in the user's language. */
+  requiredLabel?: string;
+}) {
   return (
     <label
       className={cn("text-sm font-medium leading-none", className)}
@@ -35,7 +40,7 @@ export function Label({
           <span aria-hidden="true" className="text-destructive">
             {" "}*
           </span>
-          <span className="sr-only"> (required)</span>
+          <span className="sr-only"> {requiredLabel}</span>
         </>
       )}
     </label>

@@ -5,7 +5,9 @@
 // it; what it is worth comes from the entries attached to it.
 import { ClaimStatus, WorkEventType } from "@/generated/prisma/client";
 import { statusFromEvents } from "@/lib/claim-status";
-import { daysSince, formatDate } from "@/lib/utils";
+import type { I18n } from "@/i18n/translate";
+import { monthLabel } from "@/lib/report-summary";
+import { daysSince, formatDate, formatNumber } from "@/lib/utils";
 
 export type SettlementDomain = "NIGHT_DUTY" | "TRAVEL";
 
@@ -237,37 +239,56 @@ export function buildOverview(views: SettlementView[], year: number): ClaimsOver
   return { due, openBills, stages, year, yearClaimed, yearReceived, yearEntries, nightDuty, travel };
 }
 
+/** "Night Duty — December 2026": the bill's name, built from what it is, not from the stored English title. */
+export function settlementLabel(
+  view: Pick<SettlementView, "domain" | "year" | "month">,
+  { t, locale }: I18n,
+): string {
+  return t(`settlement.title.${view.domain}`, { month: monthLabel(view, locale) });
+}
+
 /** Which step the user is waiting on, and for how long, e.g. "Billed 12 days ago". */
-export function waitingNote(view: SettlementView, now: Date = new Date()): string | null {
-  const ago = (d: Date) => {
-    const n = Math.max(0, daysSince(d, now));
-    return n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
-  };
-  if (view.status === ClaimStatus.BILL_SUBMITTED && view.bill) return `Billed ${ago(view.bill.at)}`;
-  if (view.status === ClaimStatus.PASSED && view.passedAt) return `Passed ${ago(view.passedAt)}`;
-  return null;
+export function waitingNote(
+  view: SettlementView,
+  { t }: I18n,
+  now: Date = new Date(),
+): string | null {
+  const step =
+    view.status === ClaimStatus.BILL_SUBMITTED && view.bill
+      ? { key: "billed" as const, at: view.bill.at }
+      : view.status === ClaimStatus.PASSED && view.passedAt
+        ? { key: "passed" as const, at: view.passedAt }
+        : null;
+  if (!step) return null;
+  const days = Math.max(0, daysSince(step.at, now));
+  if (days === 0) return t(`claim.waiting.${step.key}.today`);
+  if (days === 1) return t(`claim.waiting.${step.key}.yesterday`);
+  return t(`claim.waiting.${step.key}.days`, { count: days });
 }
 
 /** Date and note for each step of the stepper on the detail page. */
 export function stepDetails(
   view: SettlementView,
+  { t, locale }: I18n,
 ): Partial<Record<ClaimStatus, { date?: string; note?: string }>> {
   const details: Partial<Record<ClaimStatus, { date?: string; note?: string }>> = {};
   if (view.bill) {
     details.BILL_SUBMITTED = {
-      date: formatDate(view.bill.at),
-      note: view.bill.number ? `Bill ${view.bill.number}` : undefined,
+      date: formatDate(view.bill.at, locale),
+      note: view.bill.number ? t("claim.step.bill", { number: view.bill.number }) : undefined,
     };
   }
-  if (view.passedAt) details.PASSED = { date: formatDate(view.passedAt) };
+  if (view.passedAt) details.PASSED = { date: formatDate(view.passedAt, locale) };
   const last = view.payments.at(-1);
   if (last) {
     const received = view.payments.reduce((s, p) => s + (p.amount ?? 0), 0);
     const notes = [
-      view.payments.some((p) => p.amount != null) ? `₹${received.toLocaleString("en-IN")} received` : null,
+      view.payments.some((p) => p.amount != null)
+        ? t("claim.step.received", { amount: formatNumber(received, locale) })
+        : null,
       last.reference ?? null,
     ].filter(Boolean);
-    details.PAID = { date: formatDate(last.at), note: notes.join(" · ") || undefined };
+    details.PAID = { date: formatDate(last.at, locale), note: notes.join(" · ") || undefined };
   }
   return details;
 }

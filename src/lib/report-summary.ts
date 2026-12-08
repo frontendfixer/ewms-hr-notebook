@@ -1,29 +1,45 @@
 // Pure helpers for the reports page. No database imports, so they can be unit tested.
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/config";
+import type { Translator } from "@/i18n/translate";
 import type { ReportMonth } from "@/lib/report-types";
+import { cachedDateFormat, indiaDate } from "@/lib/utils";
 
 export function shiftMonth({ year, month }: ReportMonth, delta: number): ReportMonth {
   const d = new Date(year, month - 1 + delta, 1);
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
-const longMonth = new Intl.DateTimeFormat("en-IN", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const shortMonth = new Intl.DateTimeFormat("en-IN", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** "November 2026". Built from year and month alone, so no timezone can shift it. */
-export function monthLabel({ year, month }: ReportMonth): string {
-  return longMonth.format(new Date(Date.UTC(year, month - 1, 1)));
+export function monthLabel({ year, month }: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
+  return cachedDateFormat(locale, "utcMonthYear", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-export function shortMonthLabel({ year, month }: ReportMonth): string {
-  return shortMonth.format(new Date(Date.UTC(year, month - 1, 1)));
+/** "Nov 2026". */
+export function shortMonthLabel({ year, month }: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
+  return cachedDateFormat(locale, "utcShortMonthYear", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+/** "Nov" / "नव॰": the month's short name alone, for a label that already says which year. */
+export function shortMonthName({ year, month }: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
+  return cachedDateFormat(locale, "utcShortMonth", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+/** One letter standing for a month under a chart bar: the first letter of its name in that language. */
+export function monthInitial(month: ReportMonth, locale: Locale = DEFAULT_LOCALE): string {
+  const name = monthLabel(month, locale);
+  const first = new Intl.Segmenter(intlLocale(locale), { granularity: "grapheme" }).segment(name)[Symbol.iterator]().next();
+  return first.done ? "" : first.value.segment;
 }
 
 export function isSameMonth(a: ReportMonth, b: ReportMonth): boolean {
@@ -94,17 +110,10 @@ export function sharePercent(part: number, whole: number): number {
   return Math.round((part / whole) * 100);
 }
 
-/** `yyyy-MM` the app should treat as "this month": the calendar in India, not the UTC server clock. */
+/** The month the app should treat as "this month": the calendar in India, not the UTC server clock. */
 export function currentReportMonth(now = new Date()): ReportMonth {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(now);
-  return {
-    year: Number(parts.find((p) => p.type === "year")!.value),
-    month: Number(parts.find((p) => p.type === "month")!.value),
-  };
+  const { year, month } = indiaDate(now);
+  return { year, month };
 }
 
 /** Parse `yyyy-MM`; anything else means the current month. */
@@ -125,10 +134,18 @@ export function reportMonthKey({ year, month }: ReportMonth): string {
 export function financialYearOf({ year, month }: ReportMonth) {
   const startYear = month >= 4 ? year : year - 1;
   return {
-    label: `FY ${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`,
+    startYear,
     start: new Date(startYear, 3, 1),
     end: new Date(startYear + 1, 2, 31, 23, 59, 59, 999),
   };
+}
+
+/** "FY 2026-27": the year's name for a screen (exports keep the English `FY` form). */
+export function financialYearLabel(startYear: number, t: Translator): string {
+  return t("report.financialYear", {
+    start: startYear,
+    end: String((startYear + 1) % 100).padStart(2, "0"),
+  });
 }
 
 /**

@@ -1,12 +1,14 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { SETTING_KEYS } from "@/lib/design-tokens";
+import { UserError } from "@/lib/user-error";
 import { DEFAULT_CL_ENTITLEMENT } from "@/lib/calculations/leave";
 import {
   daPercentOn,
   officialDaPercentOn,
   taRateFor,
 } from "@/lib/calculations/allowances";
+import { indiaDayStart } from "@/lib/utils";
 
 export type PaySettings = {
   basicPay: number;
@@ -48,7 +50,7 @@ export async function getPaySettings(userId: string): Promise<PaySettings> {
   const taRateOverride = parseOptionalNumber(map[SETTING_KEYS.TA_RATE_OVERRIDE]);
   const clEntitlement =
     parseOptionalNumber(map[SETTING_KEYS.CL_ENTITLEMENT]) ?? DEFAULT_CL_ENTITLEMENT;
-  const today = new Date();
+  const today = indiaDayStart();
 
   const pay: PaySettings = {
     basicPay: Math.max(0, basicPay),
@@ -69,7 +71,7 @@ export async function getPaySettings(userId: string): Promise<PaySettings> {
 export async function requirePaySettings(userId: string): Promise<PaySettings> {
   const pay = await getPaySettings(userId);
   if (!pay.configured) {
-    throw new Error("Set your Basic Pay and Pay Level in Settings first");
+    throw new UserError("err.settings.payRequired");
   }
   return pay;
 }

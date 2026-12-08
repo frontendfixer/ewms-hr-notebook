@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 const iconButton =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent";
@@ -35,6 +36,7 @@ export function MonthPicker({
   currentHref: string | null;
 }) {
   const router = useRouter();
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const supported = useSyncExternalStore(
     () => () => {},
@@ -64,8 +66,8 @@ export function MonthPicker({
   };
 
   return (
-    <nav aria-label="Month" className="flex items-center gap-2 print:hidden">
-      <Link href={prevHref} className={iconButton} aria-label="Previous month">
+    <nav aria-label={t("report.month.nav")} className="flex items-center gap-2 print:hidden">
+      <Link href={prevHref} className={iconButton} aria-label={t("calendar.prevMonth")}>
         <ChevronLeft className="h-5 w-5" aria-hidden />
       </Link>
       {supported ? (
@@ -73,7 +75,7 @@ export function MonthPicker({
           <button
             type="button"
             onClick={open}
-            aria-label={`${label}. Choose another month`}
+            aria-label={t("report.month.choose", { label })}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border/60 bg-card text-sm font-semibold transition-colors hover:bg-accent active:bg-accent"
           >
             <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -99,7 +101,7 @@ export function MonthPicker({
           {label}
         </p>
       )}
-      <Link href={nextHref} className={iconButton} aria-label="Next month">
+      <Link href={nextHref} className={iconButton} aria-label={t("calendar.nextMonth")}>
         <ChevronRight className="h-5 w-5" aria-hidden />
       </Link>
       {currentHref && (
@@ -107,7 +109,7 @@ export function MonthPicker({
           href={currentHref}
           className="flex min-h-11 shrink-0 items-center px-1 text-xs font-medium text-primary hover:underline"
         >
-          Today
+          {t("report.month.today")}
         </Link>
       )}
     </nav>

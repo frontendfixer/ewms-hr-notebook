@@ -7,21 +7,23 @@ import { markLeavesApplied, setLeaveHrmsStatus } from "@/actions/events";
 import { Button } from "@/components/ui/button";
 import { toastResult } from "@/lib/action-toast";
 import {
-  HRMS_STATUS_LABELS,
+  hrmsStatusLabel,
   nextHrmsStep,
   previousHrmsStatus,
   type HrmsStatus,
 } from "@/lib/leave-hrms";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** Moves a leave one step along in HRMS (or back, to undo a slip) and refreshes the page. */
 function useHrmsStep(eventId: string, from: HrmsStatus) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const move = (to: HrmsStatus) =>
     startTransition(async () => {
       const result = await setLeaveHrmsStatus(eventId, to, from);
-      if (toastResult(result, HRMS_STATUS_LABELS[to])) router.refresh();
+      if (toastResult(result, hrmsStatusLabel(to, t))) router.refresh();
     });
   return { pending, move };
 }
@@ -34,8 +36,9 @@ export function LeaveHrmsMenuItems({
   eventId: string;
   status: HrmsStatus;
 }) {
+  const t = useT();
   const { pending, move } = useHrmsStep(eventId, status);
-  const next = nextHrmsStep(status);
+  const next = nextHrmsStep(status, t);
   const previous = previousHrmsStatus(status);
   const item =
     "flex min-h-11 w-full items-center gap-2.5 px-3.5 text-sm transition-colors hover:bg-accent disabled:opacity-50";
@@ -44,7 +47,7 @@ export function LeaveHrmsMenuItems({
       {next && (
         <button type="button" disabled={pending} onClick={() => move(next.to)} className={item}>
           <FileCheck2 className="h-4 w-4" aria-hidden />
-          {pending ? "Saving…" : next.label}
+          {pending ? t("common.saving") : next.label}
         </button>
       )}
       {previous && (
@@ -55,7 +58,7 @@ export function LeaveHrmsMenuItems({
           className={cn(item, "text-muted-foreground")}
         >
           <Undo2 className="h-4 w-4" aria-hidden />
-          {pending ? "Saving…" : "Undo"}
+          {pending ? t("common.saving") : t("common.undo")}
         </button>
       )}
     </>
@@ -72,8 +75,9 @@ export function LeaveHrmsButtons({
   status: HrmsStatus;
   size?: "default" | "sm";
 }) {
+  const t = useT();
   const { pending, move } = useHrmsStep(eventId, status);
-  const next = nextHrmsStep(status);
+  const next = nextHrmsStep(status, t);
   const previous = previousHrmsStatus(status);
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +90,7 @@ export function LeaveHrmsButtons({
           onClick={() => move(next.to)}
         >
           <FileCheck2 className="h-4 w-4" aria-hidden />
-          {pending ? "Saving…" : next.label}
+          {pending ? t("common.saving") : next.label}
         </Button>
       )}
       {previous && (
@@ -98,7 +102,7 @@ export function LeaveHrmsButtons({
           onClick={() => move(previous)}
         >
           <Undo2 className="h-4 w-4" aria-hidden />
-          Undo
+          {t("common.undo")}
         </Button>
       )}
     </div>
@@ -109,24 +113,19 @@ export function LeaveHrmsButtons({
 export function MarkAllAppliedButton({ eventIds }: { eventIds: string[] }) {
   const count = eventIds.length;
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const run = () => {
-    if (
-      !confirm(
-        `Mark ${count} leave${count === 1 ? "" : "s"} as applied in HRMS? Only do this if you have already applied them in the portal.`,
-      )
-    ) {
-      return;
-    }
+    if (!confirm(t("hrms.markAllConfirm", { count }))) return;
     startTransition(async () => {
       const result = await markLeavesApplied(eventIds);
-      if (toastResult(result, "Marked as applied")) router.refresh();
+      if (toastResult(result, t("hrms.markedApplied"))) router.refresh();
     });
   };
   return (
     <Button type="button" size="sm" variant="outline" disabled={pending} onClick={run}>
       <CheckCheck className="h-4 w-4" aria-hidden />
-      {pending ? "Saving…" : "Mark all applied"}
+      {pending ? t("common.saving") : t("hrms.markAll")}
     </Button>
   );
 }

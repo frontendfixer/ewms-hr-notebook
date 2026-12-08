@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { ZodError } from "zod";
+import { english } from "@/i18n/english";
+import { getI18n } from "@/i18n/server";
+import { errorMessage } from "@/lib/action-errors";
 import { requireUserId, ensureProfile } from "@/lib/auth-server";
 import { eventService } from "@/lib/services/event-service";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
@@ -23,6 +25,7 @@ import {
 } from "@/lib/validations/schemas";
 import { upsertUserSettings } from "@/lib/pay-settings";
 import { isHrmsStatus, type HrmsStatus } from "@/lib/leave-hrms";
+import { UserError } from "@/lib/user-error";
 
 /**
  * Server actions return expected failures as values: Next.js replaces thrown
@@ -32,48 +35,22 @@ export type ActionResult<T = undefined> =
   | { ok: true; data?: T }
   | { ok: false; error: string };
 
-const FIELD_LABELS: Record<string, string> = {
-  workDate: "the work date",
-  startDate: "the start date",
-  endDate: "the end date",
-  journeyDate: "the journey date",
-  returnDate: "the return date",
-  basicPay: "your basic pay",
-  payLevel: "your pay level",
-  to: "the destination",
-  date: "the date",
-  name: "a name",
-  restWeekday: "your weekly rest day",
-};
-
-function friendlyError(error: unknown): string {
-  if (error instanceof ZodError) {
-    const issue = error.issues[0];
-    const field = String(issue?.path[0] ?? "");
-    if (issue?.code === "invalid_type" && FIELD_LABELS[field]) {
-      return `Please enter ${FIELD_LABELS[field]}`;
-    }
-    return issue?.message ?? "Please check the form";
-  }
-  if (error instanceof Error) return error.message;
-  return "Something went wrong";
-}
-
+/**
+ * The one place a failure becomes text. Services and schemas carry message keys; here they are worded in
+ * the language of the request (the same `locale` cookie the page was rendered with), so the toast reads
+ * like the screen it came from.
+ */
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     const data = await fn();
     return { ok: true, data };
   } catch (error) {
     unstable_rethrow(error);
-    // Database/driver errors are not meant for users; log them and stay generic.
-    if (
-      !(error instanceof Error) ||
-      error.constructor.name.startsWith("PrismaClient")
-    ) {
-      console.error(error);
-      return { ok: false, error: "Couldn't save right now — please try again" };
-    }
-    return { ok: false, error: friendlyError(error) };
+    // If the language can't be read (no request scope), English beats a second failure on top of the first.
+    const failure = errorMessage(error, await getI18n().catch(() => english));
+    // Database/driver errors and bugs are not meant for users: log them, show a generic line.
+    if (failure.unexpected) console.error(error);
+    return { ok: false, error: failure.message };
   }
 }
 
@@ -140,7 +117,7 @@ export async function setLeaveHrmsStatus(eventId: string, status: string, from?:
   return run(async () => {
     const userId = await requireUserId();
     if (!isHrmsStatus(status) || (from != null && !isHrmsStatus(from))) {
-      throw new Error("Unknown HRMS status");
+      throw new UserError("err.hrms.unknown");
     }
     await eventService.setLeaveHrmsStatus(userId, eventId, status, from as HrmsStatus | undefined);
     revalidateAll();
@@ -153,7 +130,7 @@ export async function markLeavesApplied(eventIds: string[]) {
   return run(async () => {
     const userId = await requireUserId();
     if (!Array.isArray(eventIds) || eventIds.some((id) => typeof id !== "string")) {
-      throw new Error("Choose the leaves to mark");
+      throw new UserError("err.leaves.choose");
     }
     const count = await eventService.markLeavesApplied(userId, eventIds);
     revalidateAll();
@@ -395,7 +372,7 @@ export async function addNationalHolidays(year: number) {
   return run(async () => {
     const userId = await requireUserId();
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-      throw new Error("Choose a valid year");
+      throw new UserError("err.holiday.year");
     }
     const holidays = [
       { date: new Date(Date.UTC(year, 0, 26)), name: "Republic Day" },

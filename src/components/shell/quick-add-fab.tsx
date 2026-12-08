@@ -13,20 +13,22 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DOMAIN_STYLES } from "@/lib/design-tokens";
+import { useT } from "@/i18n/client";
+import type { PlainKey } from "@/i18n/translate";
 import type { EventDomain } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";
 
 const quickActions: Array<{
   href: string;
-  label: string;
+  labelKey: PlainKey;
   icon: typeof Palmtree;
   domain?: EventDomain;
 }> = [
-  { href: "/add/leave", label: "Take Leave", icon: Palmtree, domain: "LEAVE" },
-  { href: "/add/cr", label: "Add CR", icon: CirclePlus, domain: "CR" },
-  { href: "/add/night-duty", label: "Night Duty", icon: Moon, domain: "NIGHT_DUTY" },
-  { href: "/add/travel", label: "Travel", icon: Train, domain: "TRAVEL" },
-  { href: "/claims", label: "Update a claim", icon: Wallet },
+  { href: "/add/leave", labelKey: "quick.takeLeave", icon: Palmtree, domain: "LEAVE" },
+  { href: "/add/cr", labelKey: "quick.addCr", icon: CirclePlus, domain: "CR" },
+  { href: "/add/night-duty", labelKey: "quick.nightDuty", icon: Moon, domain: "NIGHT_DUTY" },
+  { href: "/add/travel", labelKey: "quick.travel", icon: Train, domain: "TRAVEL" },
+  { href: "/claims", labelKey: "quick.updateClaim", icon: Wallet },
 ];
 
 /** Pages where the button would only cover content: forms and statements. */
@@ -35,6 +37,7 @@ const HIDDEN_ON = ["/add/", "/reports"];
 export function QuickAddFab() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const t = useT();
   if (HIDDEN_ON.some((prefix) => pathname.startsWith(prefix))) return null;
 
   return (
@@ -48,8 +51,8 @@ export function QuickAddFab() {
       <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2 print:hidden lg:bottom-6">
         {open && (
           <div className="mb-2 flex flex-col gap-1 rounded-2xl border border-border/60 bg-card p-2 shadow-lg">
-            <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Record</p>
-            {quickActions.map(({ href, label, icon: Icon, domain }) => {
+            <p className="px-3 py-1 text-xs font-medium text-muted-foreground">{t("quick.record")}</p>
+            {quickActions.map(({ href, labelKey, icon: Icon, domain }) => {
               const styles = domain ? DOMAIN_STYLES[domain] : null;
               return (
                 <Link
@@ -69,7 +72,7 @@ export function QuickAddFab() {
                   >
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className={styles?.label}>{label}</span>
+                  <span className={styles?.label}>{t(labelKey)}</span>
                 </Link>
               );
             })}
@@ -82,7 +85,7 @@ export function QuickAddFab() {
             open && "rotate-45",
           )}
           onClick={() => setOpen(!open)}
-          aria-label="Quick add"
+          aria-label={t("quick.add")}
         >
           <Plus className="h-6 w-6" />
         </Button>

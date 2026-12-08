@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { adminRoles, isAdminRole, isBanActive, moderationRefusal } from "@/lib/admin-access";
 import { clampPage } from "@/lib/admin-paging";
+import { en } from "@/i18n/messages/en";
+import { createTranslator } from "@/i18n/translate";
 import { loginErrorMessage } from "@/lib/login-errors";
+
+const t = createTranslator("en", en);
 
 const NOW = new Date("2026-11-30T06:00:00.000Z");
 
@@ -108,7 +112,7 @@ describe("clampPage", () => {
 
 describe("suspended sign-in message", () => {
   it("explains a suspended account", () => {
-    expect(loginErrorMessage("BANNED_USER")).toMatch(/suspended/i);
-    expect(loginErrorMessage("banned_user")).toMatch(/suspended/i);
+    expect(loginErrorMessage("BANNED_USER", t)).toMatch(/suspended/i);
+    expect(loginErrorMessage("banned_user", t)).toMatch(/suspended/i);
   });
 });

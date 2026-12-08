@@ -5,14 +5,19 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
+import { Label } from "@/components/localized-pickers";
 import { completeOnboarding } from "@/actions/events";
 import { UserAvatar } from "@/components/user-avatar";
 import { toastResult } from "@/lib/action-toast";
-import { DEFAULT_REST_WEEKDAY, WEEKDAY_NAMES } from "@/lib/rest-day";
+import { DEFAULT_REST_WEEKDAY, weekdayNames } from "@/lib/rest-day";
+import { useI18n } from "@/i18n/client";
 import { DEFAULT_CR_EXPIRY_DAYS } from "@/lib/design-tokens";
+import { leaveTypeShortLabel } from "@/lib/leave-types";
+import { indiaDayStart } from "@/lib/utils";
+import { formatLocalDateValue } from "@/lib/date-values";
 
-const steps = ["Your profile", "Pay & rest day", "Leave balances"];
+const STEP_KEYS = ["onboarding.step.profile", "onboarding.step.pay", "onboarding.step.leave"] as const;
 
 function Field({
   label,
@@ -37,12 +42,13 @@ export function OnboardingWizard({
   userName: string;
   userImage?: string | null;
 }) {
+  const { t, locale } = useI18n();
   const [step, setStep] = useState(0);
   const [pending, startTransition] = useTransition();
   const draft = useRef(new FormData());
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => formatLocalDateValue(indiaDayStart()));
 
   function goTo(next: number) {
     setStep(next);
@@ -53,13 +59,13 @@ export function OnboardingWizard({
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     for (const [key, value] of fields) draft.current.set(key, value);
-    if (step < steps.length - 1) {
+    if (step < STEP_KEYS.length - 1) {
       goTo(step + 1);
       return;
     }
     draft.current.set("autoLeaveCredits", String(fields.has("autoLeaveCredits")));
     startTransition(async () => {
-      if (toastResult(await completeOnboarding(draft.current), "Setup complete!"))
+      if (toastResult(await completeOnboarding(draft.current), t("onboarding.complete")))
         router.replace("/home");
     });
   }
@@ -68,31 +74,31 @@ export function OnboardingWizard({
     <Card className="w-full max-w-md p-4 sm:p-6">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <UserAvatar name={userName} image={userImage} size="sm" decorative />
-        <span className="truncate">Welcome, {userName}</span>
+        <span className="truncate">{t("onboarding.welcome", { name: userName })}</span>
       </div>
       <div className="mb-4 mt-3 flex gap-1" aria-hidden>
-        {steps.map((title, i) => (
+        {STEP_KEYS.map((key, i) => (
           <span
-            key={title}
+            key={key}
             className={`h-1 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-muted"}`}
           />
         ))}
       </div>
       <p className="text-xs font-medium text-muted-foreground" aria-hidden>
-        Step {step + 1} of 3
+        {t("onboarding.stepOf", { step: step + 1 })}
       </p>
       <h1 ref={heading} tabIndex={-1} className="my-1 text-2xl font-semibold tracking-tight">
-        {steps[step]}
-        <span className="sr-only">, step {step + 1} of 3</span>
+        {t(STEP_KEYS[step])}
+        <span className="sr-only">{t("onboarding.stepOfSr", { step: step + 1 })}</span>
       </h1>
       <p className="mb-4 text-xs text-muted-foreground" aria-hidden>
-        <span className="text-destructive">*</span> Required for setup
+        <span className="text-destructive">*</span> {t("onboarding.requiredNote")}
       </p>
       {/* method="post" keeps a pre-hydration submit from putting fields in the URL. */}
       <form method="post" onSubmit={submit} className="space-y-4">
         <fieldset hidden={step !== 0} disabled={step !== 0} className="space-y-3">
           <Field
-            label="Name"
+            label={t("common.name")}
             name="name"
             defaultValue={userName}
             autoComplete="name"
@@ -100,18 +106,18 @@ export function OnboardingWizard({
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Designation" name="designation" placeholder="e.g. Technician" />
-            <Field label="Department" name="department" placeholder="e.g. Electrical" />
+            <Field label={t("profile.designation")} name="designation" placeholder={t("onboarding.designationPlaceholder")} />
+            <Field label={t("profile.department")} name="department" placeholder={t("onboarding.departmentPlaceholder")} />
           </div>
-          <Field label="Date of joining" name="joinDate" type="date" max={today} />
+          <Field label={t("onboarding.joinDate")} name="joinDate" type="date" max={today} />
         </fieldset>
         <fieldset hidden={step !== 1} disabled={step !== 1} className="space-y-3">
           <p id="pay-hint" className="text-sm text-muted-foreground">
-            Use your latest payslip for night duty and travel allowance estimates.
+            {t("onboarding.payHint")}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
-              label="Pay level (7th CPC)"
+              label={t("settings.pay.payLevel")}
               name="payLevel"
               type="number"
               min={1}
@@ -121,7 +127,7 @@ export function OnboardingWizard({
               required
             />
             <Field
-              label="Monthly basic pay (₹)"
+              label={t("onboarding.monthlyBasic")}
               name="basicPay"
               type="number"
               min={1}
@@ -132,7 +138,7 @@ export function OnboardingWizard({
           </div>
           <div className="space-y-1">
             <Label htmlFor="restWeekday" required>
-              Weekly rest day
+              {t("settings.rest.title")}
             </Label>
             <Select
               id="restWeekday"
@@ -140,24 +146,24 @@ export function OnboardingWizard({
               defaultValue={DEFAULT_REST_WEEKDAY}
               aria-describedby="rest-hint"
             >
-              {WEEKDAY_NAMES.map((day, i) => (
+              {weekdayNames(locale).map((day, i) => (
                 <option key={day} value={i}>
                   {day}
                 </option>
               ))}
             </Select>
             <p id="rest-hint" className="text-xs text-muted-foreground">
-              Choose your rostered day for CR eligibility and leave counting.
+              {t("onboarding.restHint")}
             </p>
           </div>
         </fieldset>
         <fieldset hidden={step !== 2} disabled={step !== 2 || pending} className="space-y-3">
           <p id="balance-hint" className="text-sm text-muted-foreground">
-            Enter today’s balances from your leave account in days. Enter 0 for an empty balance.
+            {t("onboarding.balanceHint")}
           </p>
           <div className="grid grid-cols-3 gap-2">
             <Field
-              label="CL"
+              label={leaveTypeShortLabel("CL", t)}
               name="clBalance"
               type="number"
               inputMode="decimal"
@@ -168,7 +174,7 @@ export function OnboardingWizard({
               required
             />
             <Field
-              label="LAP"
+              label={leaveTypeShortLabel("LAP", t)}
               name="lapBalance"
               type="number"
               inputMode="decimal"
@@ -179,7 +185,7 @@ export function OnboardingWizard({
               required
             />
             <Field
-              label="LHAP"
+              label={leaveTypeShortLabel("LHAP", t)}
               name="lhapBalance"
               type="number"
               inputMode="decimal"
@@ -191,18 +197,18 @@ export function OnboardingWizard({
           </div>
           <details className="rounded-xl border border-border px-3">
             <summary className="cursor-pointer py-3 text-sm font-medium">
-              Advanced leave settings
+              {t("onboarding.advancedLeave")}
             </summary>
             <div className="space-y-3 pb-3">
               <div className="space-y-1">
-                <Label htmlFor="clEntitlement">Casual leave per year (days)</Label>
+                <Label htmlFor="clEntitlement">{t("settings.pay.clEntitlement")}</Label>
                 <Select name="clEntitlement" id="clEntitlement" defaultValue="8">
                   <option>8</option>
                   <option>10</option>
                 </Select>
               </div>
               <Field
-                label="CR validity (days)"
+                label={t("onboarding.crValidity")}
                 name="crExpiryDays"
                 type="number"
                 min={1}
@@ -216,7 +222,7 @@ export function OnboardingWizard({
                   defaultChecked
                   className="size-4 accent-primary"
                 />
-                Credit leave automatically
+                {t("settings.pay.autoCredit")}
               </Label>
             </div>
           </details>
@@ -224,18 +230,18 @@ export function OnboardingWizard({
         <div className="flex items-center justify-between border-t border-border pt-3">
           {step > 0 && (
             <Button type="button" variant="ghost" disabled={pending} onClick={() => goTo(step - 1)}>
-              Back
+              {t("common.back")}
             </Button>
           )}
           <Button type="submit" disabled={pending} className="ml-auto">
             {step < 2 ? (
               <>
-                Next <ArrowRight size={16} aria-hidden />
+                {t("onboarding.next")} <ArrowRight size={16} aria-hidden />
               </>
             ) : pending ? (
-              "Finishing…"
+              t("onboarding.finishing")
             ) : (
-              "Finish setup"
+              t("onboarding.finish")
             )}
           </Button>
         </div>

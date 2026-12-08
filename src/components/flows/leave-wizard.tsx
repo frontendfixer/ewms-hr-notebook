@@ -2,17 +2,19 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { Select, Textarea } from "@/components/ui/input";
+import { DateRangePicker, Label } from "@/components/localized-pickers";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { recordLeave } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { useMemo, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { domainLabel } from "@/lib/design-tokens";
 import type { LeaveType } from "@/generated/prisma/client";
 import {
   BALANCE_DEDUCTING_LEAVE_TYPES,
-  LEAVE_TYPE_LABELS,
-  LEAVE_TYPE_SHORT_LABELS,
+  leaveTypeLabel,
+  leaveTypeShortLabel,
   LEAVE_TYPES_FORM,
 } from "@/lib/leave-types";
 import {
@@ -21,8 +23,8 @@ import {
   HOLIDAY_EXCLUDING_LEAVE,
   type LeaveDurationValue,
 } from "@/lib/calculations/leave";
-import { parseLocalDateValue } from "@/lib/date-values";
-import { cn, formatDate, formatShortDate } from "@/lib/utils";
+import { formatLocalShortDate, parseLocalDateValue } from "@/lib/date-values";
+import { cn, formatDate, trimNumber } from "@/lib/utils";
 
 type CrCredit = {
   creditEventId: string;
@@ -34,8 +36,6 @@ type CrCredit = {
 export type LeaveSelection = "USE_CR" | LeaveType;
 
 type LeaveBalances = Partial<Record<LeaveType, number>>;
-
-const USE_CR_LABEL = "Use CR (Compensatory Rest)";
 
 /** Server dates are UTC midnight; compare them as local calendar dates. */
 function calendarDate(iso: string | null): Date | null {
@@ -69,6 +69,7 @@ export function LeaveWizard({
     crCreditEventIds: string[];
   };
 }) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
   const initialSelection: LeaveSelection =
@@ -124,23 +125,25 @@ export function LeaveWizard({
   const totalCr = credits.reduce((s, c) => s + c.balance, 0);
 
   const selectedBalance = (type: LeaveSelection): string => {
-    if (type === "USE_CR") return ` · ${totalCr} avail.`;
+    // The option reads "Casual Leave (CL) · 6 avail."; types that don't deduct show no count.
+    if (type === "USE_CR") return t("leaveForm.optionAvail", { name: t("leaveForm.useCr"), avail: trimNumber(totalCr) });
+    const name = leaveTypeLabel(type, t);
     return BALANCE_DEDUCTING_LEAVE_TYPES.includes(type)
-      ? ` · ${balances[type] ?? 0} avail.`
-      : "";
+      ? t("leaveForm.optionAvail", { name, avail: trimNumber(balances[type] ?? 0) })
+      : name;
   };
   const showPanel = Boolean(count) || usesCr;
 
   return (
     <Card className="mx-auto w-full max-w-lg">
       <CardHeader className="flex-row items-baseline justify-between">
-        <CardTitle>{edit ? "Edit Leave" : "Take Leave"}</CardTitle>
+        <CardTitle>{edit ? t("leaveForm.editTitle") : t("quick.takeLeave")}</CardTitle>
       </CardHeader>
       <CardContent>
         <form
           action={async (fd) => {
             const result = await recordLeave(fd);
-            if (!toastResult(result, edit ? "Leave updated" : "Leave recorded")) return;
+            if (!toastResult(result, edit ? t("leaveForm.toast.updated") : t("leaveForm.toast.recorded"))) return;
             router.push(edit ? `/timeline/${result.data?.id}` : "/timeline?filter=LEAVE");
           }}
           className="grid gap-3"
@@ -161,7 +164,7 @@ export function LeaveWizard({
 
           <div className="grid gap-1">
             <Label htmlFor="leave-type" required>
-              Leave type
+              {t("leaveForm.type")}
             </Label>
             <Select
               id="leave-type"
@@ -172,12 +175,10 @@ export function LeaveWizard({
               onChange={(e) => setSelection(e.target.value as LeaveSelection)}
             >
               <option value="USE_CR">
-                {USE_CR_LABEL}
                 {selectedBalance("USE_CR")}
               </option>
               {LEAVE_TYPES_FORM.map((type) => (
                 <option key={type} value={type}>
-                  {LEAVE_TYPE_LABELS[type]}
                   {selectedBalance(type)}
                 </option>
               ))}
@@ -186,7 +187,7 @@ export function LeaveWizard({
 
           <div className="grid gap-1">
             <Label id="leave-dates-label" required>
-              Dates
+              {t("leaveForm.dates")}
             </Label>
             <div
               className={cn(
@@ -200,7 +201,7 @@ export function LeaveWizard({
                 startName="startDate"
                 endName="endDate"
                 required
-                placeholder="Pick leave dates"
+                placeholder={t("leaveForm.pickDates")}
                 className="h-11"
                 defaultStart={edit?.startDate}
                 defaultEnd={edit?.endDate}
@@ -213,19 +214,19 @@ export function LeaveWizard({
               />
               {singleDay && start && (
                 <Select
-                  aria-label="Duration"
+                  aria-label={t("leaveForm.duration")}
                   className="h-11"
                   value={effectiveDuration}
                   onChange={(e) => setDuration(e.target.value as LeaveDurationValue)}
                 >
-                  <option value="FULL">Full day</option>
-                  <option value="FIRST_HALF">First half</option>
-                  <option value="SECOND_HALF">Second half</option>
+                  <option value="FULL">{t("leaveForm.fullDay")}</option>
+                  <option value="FIRST_HALF">{t("leave.half.first")}</option>
+                  <option value="SECOND_HALF">{t("leave.half.second")}</option>
                 </Select>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Tap the same day twice for a single day.
+              {t("leaveForm.rangeHint")}
             </p>
           </div>
 
@@ -242,32 +243,38 @@ export function LeaveWizard({
                 <>
                   <p className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="font-medium">
-                      {count.days} day{count.days === 1 ? "" : "s"} of{" "}
-                      {usesCr ? "CR" : LEAVE_TYPE_SHORT_LABELS[selection as LeaveType]}
+                      {t("leave.daysOf", {
+                        count: count.days,
+                        type: usesCr ? domainLabel("CR", t) : leaveTypeShortLabel(selection as LeaveType, t),
+                      })}
                     </span>
                     {available != null && (
                       <span className="text-xs text-muted-foreground">
-                        Balance {available} → {available - count.days} day
-                        {Math.abs(available - count.days) === 1 ? "" : "s"}
+                        {t("leaveForm.balanceChange", {
+                          from: trimNumber(available),
+                          to: trimNumber(available - count.days),
+                          count: Math.abs(available - count.days),
+                        })}
                       </span>
                     )}
                   </p>
                   {available != null && count.days > available && (
                     <p className="text-xs text-destructive">
-                      Not enough balance for these dates.
+                      {t("leaveForm.notEnough")}
                     </p>
                   )}
                   {count.excludedDays.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Not counted (rest day/holiday):{" "}
-                      {count.excludedDays
-                        .map((d) => formatShortDate(parseLocalDateValue(d) ?? d))
-                        .join(", ")}
+                      {t("leaveForm.notCounted", {
+                        dates: count.excludedDays
+                          .map((d) => formatLocalShortDate(parseLocalDateValue(d) ?? new Date(d), locale))
+                          .join(", "),
+                      })}
                     </p>
                   )}
                   {!deducts && !usesCr && (
                     <p className="text-xs text-muted-foreground">
-                      Does not deduct from your leave balance.
+                      {t("leaveForm.noDeduct")}
                     </p>
                   )}
                 </>
@@ -276,7 +283,7 @@ export function LeaveWizard({
               {usesCr && credits.length > 0 && (
                 <div className={cn(count && "mt-2 border-t border-border pt-1")}>
                   <p className="text-xs text-muted-foreground">
-                    CR credits, oldest expiry used first. Tick a credit to use it first.
+                    {t("leaveForm.crHelp")}
                   </p>
                   {credits.map((c) => {
                     const planned = crPlan?.allocations.find(
@@ -306,18 +313,23 @@ export function LeaveWizard({
                           className="h-4 w-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                         <span className="flex-1">
-                          {c.balance} day — worked{" "}
-                          {c.earnedAt ? formatDate(c.earnedAt) : "—"}
+                          {t("leaveForm.crWorked", {
+                            count: c.balance,
+                            date: c.earnedAt ? formatDate(c.earnedAt, locale) : "—",
+                          })}
                           {c.expiresAt && (
                             <span className="text-xs text-muted-foreground">
                               {" "}
-                              · {expired ? "expired by leave date" : `valid till ${formatDate(c.expiresAt)}`}
+                              ·{" "}
+                              {expired
+                                ? t("leaveForm.crExpired")
+                                : t("leaveForm.crValidTill", { date: formatDate(c.expiresAt, locale) })}
                             </span>
                           )}
                         </span>
                         {planned && (
                           <span className="text-xs font-medium text-primary">
-                            Uses {planned.amount}
+                            {t("leaveForm.crUses", { amount: trimNumber(planned.amount) })}
                           </span>
                         )}
                       </label>
@@ -325,7 +337,7 @@ export function LeaveWizard({
                   })}
                   {crPlan && crPlan.shortfall > 0 && (
                     <p className="text-xs text-destructive">
-                      {crPlan.shortfall} more CR day(s) needed for these dates.
+                      {t("leaveForm.crShort", { count: crPlan.shortfall })}
                     </p>
                   )}
                 </div>
@@ -333,14 +345,14 @@ export function LeaveWizard({
 
               {usesCr && credits.length === 0 && (
                 <p className={cn("text-sm text-destructive", count && "mt-1")}>
-                  No CR credits available. Add CR from holiday work first.
+                  {t("leaveForm.noCr")}
                 </p>
               )}
             </div>
           )}
 
           <div className="grid gap-1">
-            <Label htmlFor="leave-reason">Reason (optional)</Label>
+            <Label htmlFor="leave-reason">{t("leaveForm.reason")}</Label>
             <Textarea
               id="leave-reason"
               name="reason"
@@ -351,10 +363,10 @@ export function LeaveWizard({
           </div>
           <SubmitButton
             className="h-11 w-full"
-            pendingLabel={edit ? "Saving…" : "Submitting…"}
+            pendingLabel={edit ? t("common.saving") : t("leaveForm.submitting")}
             disabled={!count || count.days === 0 || insufficient || (usesCr && credits.length === 0)}
           >
-            {edit ? "Save changes" : "Submit Leave"}
+            {edit ? t("common.saveChanges") : t("leaveForm.submit")}
           </SubmitButton>
         </form>
       </CardContent>
