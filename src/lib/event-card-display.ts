@@ -283,3 +283,20 @@ export function formatEventCardDisplay(
       return { headline: title };
   }
 }
+
+/**
+ * A leave's name in the user's language, built from its own facts and not from the stored English title
+ * (D6; the title is only read to recover the leave type of legacy rows). For error messages that name the
+ * leave that uses a CR or overlaps a new one; a missing row reads as "Leave". Other kinds of entry can fall
+ * back to their stored title in `formatEventCardDisplay`, so pass leave rows only.
+ */
+export function eventHeadline(
+  event: { domain: EventDomain; eventType?: string; title: string; occurredAt: Date; payload?: unknown } | null | undefined,
+  i18n: I18n,
+): string {
+  if (!event) return domainLabel("LEAVE", i18n.t);
+  return formatEventCardDisplay(
+    { ...event, payload: (event.payload ?? undefined) as EventPayload | undefined },
+    i18n,
+  ).headline;
+}

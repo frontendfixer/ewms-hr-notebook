@@ -7,6 +7,7 @@ import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { buildSettlementView, type SettlementView } from "@/lib/claim-summary";
 import { editKeepsBilling } from "@/lib/edit-rules";
+import { UserError } from "@/lib/user-error";
 import {
   aggregateChildStatuses,
   getMonthKey,
@@ -122,7 +123,7 @@ export const monthlyClaimService = {
       (claim.eventType !== WorkEventType.NIGHT_DUTY_RECORDED &&
         claim.eventType !== WorkEventType.TRAVEL_RECORDED)
     ) {
-      throw new Error("Invalid claim event");
+      throw new UserError("err.claim.invalid");
     }
 
     const { year, month } = getMonthKey(claim.occurredAt);

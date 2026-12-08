@@ -16,8 +16,8 @@ import {
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
 import { isEditableEventType } from "@/lib/edit-rules";
-import { claimStatusLabel, domainLabel } from "@/lib/design-tokens";
-import { formatEventCardDisplay, type EventPayload } from "@/lib/event-card-display";
+import { claimStatusLabel } from "@/lib/design-tokens";
+import { eventHeadline } from "@/lib/event-card-display";
 import { getI18n } from "@/i18n/server";
 import { startOfDay } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -232,18 +232,7 @@ export default async function EditEventPage({
     notes.push(
       t("edit.note.crUsed", {
         // Named from the leave's own facts, not the English title stored with it (D6).
-        leave: leave
-          ? formatEventCardDisplay(
-              {
-                domain: leave.domain,
-                eventType: leave.eventType,
-                title: leave.title,
-                occurredAt: leave.occurredAt,
-                payload: (leave.payload ?? undefined) as EventPayload | undefined,
-              },
-              i18n,
-            ).headline
-          : domainLabel("LEAVE", t),
+        leave: eventHeadline(leave, i18n),
       }),
     );
   }

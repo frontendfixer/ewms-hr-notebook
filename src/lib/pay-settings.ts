@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
 import { SETTING_KEYS } from "@/lib/design-tokens";
+import { UserError } from "@/lib/user-error";
 import { DEFAULT_CL_ENTITLEMENT } from "@/lib/calculations/leave";
 import {
   daPercentOn,
@@ -69,7 +70,7 @@ export async function getPaySettings(userId: string): Promise<PaySettings> {
 export async function requirePaySettings(userId: string): Promise<PaySettings> {
   const pay = await getPaySettings(userId);
   if (!pay.configured) {
-    throw new Error("Set your Basic Pay and Pay Level in Settings first");
+    throw new UserError("err.settings.payRequired");
   }
   return pay;
 }
