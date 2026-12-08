@@ -2,13 +2,13 @@ import type { TimelineType } from "@/lib/timeline-filters";
 import type { EventDomain } from "@/generated/prisma/client";
 import type { Locale } from "@/i18n/config";
 import type { I18n, Translator } from "@/i18n/translate";
+import { isAppVoidRemark } from "@/lib/app-remarks";
 import { claimPillLabel, claimStatusVariant, domainLabel } from "@/lib/design-tokens";
 import type { STATUS_COLORS } from "@/lib/design-tokens";
 import {
   crAmountOf,
   crDayLabel,
   crExpiryOf,
-  voidAction,
   formatEventCardDisplay,
   legacyTravelRoute,
   parseDate,
@@ -296,10 +296,8 @@ export function summarizeEvent(
           i18n,
         ).headline,
         meta: [],
-        // The reason stored with an edit is the app's own English ("Edited by user"), not the user's words.
-        note: event.eventType === "EVENT_VOIDED" && voidAction(p, event.title) === "edited"
-          ? undefined
-          : remarkOf(event),
+        // The reason stored with an edit or delete is the app's own English, not the user's words.
+        note: isAppVoidRemark(event.eventType, event.remarks) ? undefined : remarkOf(event),
         tile: tileFor(event.occurredAt, i18n.locale),
       };
   }

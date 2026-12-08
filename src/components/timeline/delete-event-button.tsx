@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { voidEvent } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
+import { DELETE_REASON } from "@/lib/app-remarks";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 
@@ -34,7 +35,7 @@ export function DeleteEventButton({
     if (!confirm(t("event.deleteConfirm"))) return;
 
     startTransition(async () => {
-      const result = await voidEvent(eventId, "Deleted by user");
+      const result = await voidEvent(eventId, DELETE_REASON);
       if (!toastResult(result, t("event.deleted"))) return;
       if (redirectTo) {
         router.push(redirectTo);

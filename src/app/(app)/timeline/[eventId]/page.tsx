@@ -7,6 +7,7 @@ import { eventService } from "@/lib/services/event-service";
 import { isEditableEventType } from "@/lib/edit-rules";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isAppVoidRemark } from "@/lib/app-remarks";
 import { DeleteEventButton } from "@/components/timeline/delete-event-button";
 import { Badge } from "@/components/ui/badge";
 import { LeaveHrmsButtons } from "@/components/leaves/leave-hrms-control";
@@ -255,7 +256,7 @@ export default async function EventDetailPage({
         </Card>
       )}
 
-      {event.remarks && (
+      {event.remarks && !isAppVoidRemark(event.eventType, event.remarks) && (
         <Card>
           <CardContent className="p-4 text-sm">{event.remarks}</CardContent>
         </Card>
