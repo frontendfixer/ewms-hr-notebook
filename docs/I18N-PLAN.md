@@ -379,7 +379,7 @@ detail text, forms, report blocks, the event detail heading and "Related" titles
 calendar grid, month title and aria labels (date-fns, Phase 4c), the `/leaves` headings and CR-credit list,
 home ("Needs attention" lists stored titles such as "Paternity leave leave — …": done in Phase 4a), `LeaveRow.type` in report rows.
 
-### Phase 4b–4f outcome (implemented; council check not yet run)
+### Phase 4b–4f outcome (implemented; council outcome below)
 
 What changed:
 - **Add flows (4b):** the CR, leave, night-duty and travel forms and their previews use whole-message keys.
