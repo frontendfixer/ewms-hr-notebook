@@ -13,6 +13,7 @@
     "db:push": "prisma db push",
     "backfill:settlements": "bun run scripts/backfill-monthly-settlements.ts",
     "test": "TZ=UTC vitest run",
+    "qa:offline": "bun run scripts/qa/offline-language.ts",
     "prepare": "husky",
     "commitlint": "commitlint"
   },
