@@ -84,6 +84,31 @@ date-only values are stored as UTC midnight and shown in IST.
 
 Business logic lives in `src/lib/services/`. Server actions are in `src/actions/events.ts`.
 
+## Languages (English and Hindi)
+
+Everyone can switch the app between **English** and **Hindi (हिन्दी)** from **Settings** or the sign-in screen. Every
+screen a normal user sees is translated, except the admin screens (`/admin`), which stay English on purpose.
+
+- **How it is chosen:** the `locale` cookie, set only by the language picker (1 year). Without one, the browser's
+  `Accept-Language` decides (Hindi phones start in Hindi), else English. The URL never changes (no `/hi/...`).
+- **Wording:** railway and pay terms are transliterated, not translated (CR → सीआर, Night Duty → नाइट ड्यूटी, HRMS →
+  एचआरएमएस); the term list is [`docs/I18N-GLOSSARY.md`](docs/I18N-GLOSSARY.md). Numbers, ₹ and dates use Latin digits
+  in both languages, because they are copied into HRMS and bills. Month and weekday names are Devanagari.
+- **What stays English:** your own text (remarks, places, custom holiday names); stored entry titles; the monthly CSV
+  export; link previews, the manifest and tab titles; admin; the dev-only sign-in buttons.
+- **Printing** a monthly statement follows the screen language (a Hindi screen prints Hindi); the printout is always
+  light, whatever the theme.
+- **Search** matches the words an entry is shown with in your language (e.g. `लीव`, `नाइट ड्यूटी`) as well as the stored
+  English title and your remarks; the latest 1,500 entries are scanned for the former.
+- **Offline:** the offline page shows both languages. Switching language clears the service worker's stored page copies, so
+  no page comes back in the old language.
+- **Code:** `src/i18n/` (config, translator, typed catalogs `messages/en.ts` and `messages/hi.ts`, glossary). A key missing
+  from either catalog is a compile error; tests check parity, Devanagari-only Hindi, and glossary spellings. To add a
+  string: add the key to `en.ts`, then `hi.ts`; new domain terms go in the glossary doc and `src/i18n/glossary.ts` first.
+  Plan, decisions and review history: [`docs/I18N-PLAN.md`](docs/I18N-PLAN.md).
+- **Dates and "today":** "this month", "this year" and "today" are India's calendar (`indiaDate` in `src/lib/utils.ts`),
+  not the UTC server's, so the summary card, insights, calendar, statement and timeline agree around midnight IST.
+
 ## Routes
 
 ### Public
@@ -92,7 +117,7 @@ Business logic lives in `src/lib/services/`. Server actions are in `src/actions/
 |-------|---------|
 | `/` | Auth router → `/login`, `/onboarding`, or `/home` |
 | `/login` | Google OAuth sign-in |
-| `/onboarding` | 4-step wizard (profile + opening leave balances) |
+| `/onboarding` | 3-step wizard (profile, pay and rest day, opening leave balances) |
 
 ### App (authenticated)
 
@@ -107,7 +132,7 @@ Business logic lives in `src/lib/services/`. Server actions are in `src/actions/
 | `/records/[type]` | Redirects to `/timeline` with the matching filter (old links) |
 | `/reports` | Monthly statement: summary with last-month comparison, NDA / TA / CR / leave rows, FY totals and chart, print, CSV |
 | `/reports/insights` | Personal insights (Sundays worked, avg night duty, top destination) |
-| `/search` | Full-text search on title/remarks (`?q=`) |
+| `/search` | Search entries (`?q=`) by the words they are shown with in your language, the stored title and your remarks |
 | `/settings` | Theme, pay & allowance settings |
 | `/settings/holidays` | User-defined public holidays |
 | `/profile` | Name, personnel no., designation, department |
@@ -225,6 +250,7 @@ src/
 ├── actions/events.ts     # Server actions
 ├── components/           # UI (shell, flows, calendar, timeline, …)
 ├── generated/prisma/     # Prisma client (generated)
+├── i18n/                 # English/Hindi: translator, typed catalogs, glossary
 └── lib/
     ├── services/         # event, ledger, feed, insight, claim-status
     ├── calculations/     # allowance formulas
@@ -243,12 +269,13 @@ docs/                     # PRD, UX spec, event taxonomy, design tokens
 | `bun run start` | Production server |
 | `bun run lint` | ESLint |
 | `bun run test` | Vitest unit tests |
+| `bun run qa:offline` | After `bun run build`: checks in headless Chrome that no page comes back from the service worker in the old language after switching language (needs Chrome and the local database; it creates and removes a throwaway user) |
 | `bun run db:migrate` | `prisma migrate dev` |
 | `bun run db:push` | `prisma db push` |
 
 ## PWA
 
-Standalone installable app with portrait orientation. The service worker (`src/app/sw.ts`, built to `public/sw.js` by Serwist) is disabled in development and generated at build time. It precaches the build assets and an `/offline` fallback page; `/admin` and `/api` always go to the network. The manifest is `src/app/manifest.ts`.
+Standalone installable app with portrait orientation. The service worker (`src/app/sw.ts`, built to `public/sw.js` by Serwist) is disabled in development and generated at build time. It precaches the build assets and an `/offline` fallback page (bilingual, because one copy is stored for everyone); `/admin` and `/api` always go to the network. The manifest is `src/app/manifest.ts`.
 
 ## Documentation
 

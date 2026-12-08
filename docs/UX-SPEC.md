@@ -7,6 +7,19 @@
 - **Timeline First** — chronological cards, not tables
 - **Mobile First** — FAB, bottom nav, cards; desktop gets a sidebar
 
+## Language
+
+The app is available in **English** and **Hindi (हिन्दी)**. Details and decisions: [`I18N-PLAN.md`](I18N-PLAN.md).
+
+- **Switching** — a two-button picker (each language in its own script) in Settings and at the top of the sign-in screen. It saves a `locale` cookie and the page re-renders in place; no URL change. With no saved choice the browser's language decides, else English. Switching also clears the service worker's stored page copies, so nothing comes back from the cache in the old language.
+- **Hindi wording** — railway and pay terms are transliterated (सीआर, नाइट ड्यूटी, एचआरएमएस), ordinary UI words are plain Hindi in the polite (आप) register; one spelling per term ([`I18N-GLOSSARY.md`](I18N-GLOSSARY.md)). Numbers, ₹ and dates use Latin digits in both languages; month and weekday names are Devanagari.
+- **Layout** — Hindi runs longer and taller than English. Nothing scrolls sideways at 360 px; text that carries meaning wraps (timeline headlines up to two lines, insight tiles, claim links) instead of being cut off with an ellipsis. Devanagari uses Noto Sans Devanagari, loaded only when Hindi text is on screen.
+- **Stays English** — the user's own text (remarks, places, custom holiday names), stored entry titles, the CSV export, link previews / manifest / tab titles, the admin screens, the dev-only sign-in buttons.
+- **Messages from the server** (validation, save errors, toasts, confirmations) follow the same language as the page.
+- **Printing** a statement follows the screen language; print is always the light theme and hides the controls.
+- **Offline page** shows English and Hindi together (one stored copy serves everyone).
+- **404 and error pages** are the app's own, in the user's language, with a way back Home.
+
 ## Navigation
 
 ### Mobile bottom nav
@@ -46,7 +59,7 @@ Domain-colored icons via `DOMAIN_STYLES`. No attachment action.
 
 ### Command palette
 
-Sticky header search bar. Opens modal on click or `⌘K` / `/`. Debounced redirect to `/search?q=...` after 2+ characters.
+Sticky header search bar. Opens modal on click or `⌘K` / `/`. Debounced redirect to `/search?q=...` after 2+ characters. Results match the words each entry is shown with in the user's language (type `लीव` or `नाइट ड्यूटी` in Hindi), as well as the stored English title and the user's own remarks.
 
 ### More page (mobile hub)
 
@@ -78,7 +91,7 @@ Compact, one-and-a-half screens on a phone. Top to bottom:
 
 ### Calendar (`/calendar`)
 
-Month grid with domain-colored dots. Tap a day to see events; link to event detail.
+Month grid with domain-colored dots, opening on the current month in India time (chosen by the server, so a late-night page load agrees with Home and Reports). Tap a day to see events; link to event detail.
 
 ### Timeline (`/timeline`)
 
@@ -132,18 +145,18 @@ One month at a time, built for a phone (no sideways-scrolling tables).
 - **Summary card** — claims in the month with the change against the previous month, a night duty / travel split bar, money status (not billed yet / received / due, "Short-paid" when a bill was paid below the claim, "All paid"), CR earned and used, leave days, and today's CL / LAP / LHAP / CR balances.
 - **Four sections** — Night duty, Travelling allowance, CR earned, Leave taken. Each is a card of two-line rows (night duty: time window, night hours, paid hours, rate, DA %; travel: route, date, times, claim % of the daily rate, purpose; CR: day worked, earned / used, valid till, status; leave: type, range, days) with your remark, the section total, a CSV download, and a bill-status footer with a link to the bill. A section with nothing in it collapses to one line.
 - **Financial year card** — year-to-date NDA, TA, leave days and CR earned, and a 12-bar April to March chart of claims; each bar opens that month.
-- **Print / PDF** keeps the statement header, summary, sections and year totals; controls and the chart are hidden.
+- **Print / PDF** keeps the statement header, summary, sections and year totals; controls and the chart are hidden. It follows the screen language and is always printed in the light theme (browsers drop background colours, which left dark-theme text unreadable on white paper).
 - **Insights** (`/reports/insights`) — calendar-year counts (Sundays worked, CR credits, night duties, journeys, leave entries), pending claims for the month and the most visited destination.
 
 `loading.tsx` shows a skeleton of the same shape.
 
 ### Settings (`/settings`)
 
-Theme toggle (light / dark / system). Pay settings form: basic pay, DA %, TA base, CR expiry days with live DA preview. Link to holidays management.
+Language picker (English / हिन्दी) and theme toggle (light / dark / system). Pay settings form: basic pay, DA %, TA base, CR expiry days with live DA preview. Link to holidays management.
 
 ### Onboarding (`/onboarding`)
 
-4 steps: Welcome → Profile (name, personnel no., designation, department) → Opening leave balances (CL, LAP, LHAP) → Done.
+3 steps: Profile (name, designation, department, joining date) → Pay level, basic pay and weekly rest day → Opening leave balances (CL, LAP, LHAP, with the advanced leave settings). Finishing shows "Setup complete" and opens Home.
 
 ## Key Flows
 

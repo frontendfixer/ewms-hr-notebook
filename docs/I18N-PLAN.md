@@ -1,6 +1,6 @@
 # Hindi (and multi-language) support — strategy and roadmap
 
-Status: planning. Phases are tracked in the checklist at the bottom.
+Status: implemented through Phase 6; the Hindi awaits a native-speaker review. Phases are tracked in the checklist at the bottom.
 
 ## 1. Goal
 
@@ -23,7 +23,7 @@ Proposed decisions (flag any you disagree with; defaults shown):
 | D4  | **Language lives in a cookie** (`locale`), not in the URL (`/hi/...`).                                                                        | Signed-in PWA with a service worker and an offline page: prefixing every route would churn caching, auth redirects and bookmarks for no SEO benefit.    |
 | D5  | **A small in-house translator**, no i18n library.                                                                                             | Two languages, one plural rule that matters. Pure functions in `src/lib` need a framework-free `t()` anyway. Typed keys give compile-time completeness. |
 | D6  | **Stored data stays language-neutral (English).** Event `title`s in the DB are never translated; screens render from `eventType` + `payload`. | Translating at display time means changing language never needs a migration, and old rows work in both languages.                                       |
-| D7  | **Exports (monthly CSV/PDF) and link previews (OG image, manifest, share text) stay English** for v1.                                         | They leave the app (office submission, WhatsApp crawlers that send no cookie). Revisit later.                                                           |
+| D7  | **Exports (monthly CSV/PDF) and link previews (OG image, manifest, share text) stay English** for v1.                                         | They leave the app (office submission, WhatsApp crawlers that send no cookie). Revisit later. **Printing is not an export:** a Hindi screen prints Hindi (Phase 6 decision); tab titles, including the offline page's, stay English. |
 | D8  | **Brand name "EWMS" stays in Latin** (logo, title).                                                                                           | It is a logo, not a term.                                                                                                                               |
 
 ## 2. Findings that shape the plan
@@ -43,7 +43,8 @@ From the code inventory:
   stored as `"Sunday"` in payloads. Display must stop depending on `title`; `dayLabel` needs mapping to a
   weekday key.
 - **Search matches `title`** (`event-service.ts`, `contains`). Hindi users search their own remarks fine,
-  but English-only title matches won't hit Hindi queries. Accepted for v1; documented.
+  but English-only title matches won't hit Hindi queries. Accepted for v1; decided in Phase 6: search also matches the words an entry
+  is shown with (see "Phase 6 outcome").
 - **Formatting** is concentrated in `src/lib/utils.ts` (`en-IN` `Intl` formatters) plus 15 files with
   `toLocaleString`/`date-fns`. `ui/calendar.tsx` (react-day-picker) needs a `locale` prop.
 - **Font**: Geist has no Devanagari glyphs; without a font, Hindi falls back to a system font that varies
@@ -159,6 +160,17 @@ the client translates them with `useT()`; (b) the action reads the cookie (`getI
   alone turned a field that was not sent into 1970-01-01 and `z.coerce.number()` turned it into 0.
 - A test fails if a `new Error("…")` with a literal message comes back in the services or the user actions, so a
   new English error cannot slip in.
+
+### Search, "now" and the app's own error pages (Phase 6)
+
+- **Search** (`src/lib/search-text.ts`): the database matches the stored English title and the remarks; the page also scans the latest
+  1,500 entries and keeps those whose *shown* text (`summarizeEvent`, in the active language) contains every query word, then merges
+  the two newest first. Pure, tested in both locales.
+- **India's calendar** (`indiaDate`, `indiaDayStart`, `indiaMonthStart`, `indiaYearStart` in `src/lib/utils.ts`): every "this month",
+  "this year" and "today" cutoff starts from India's date, then builds bounds as server-local midnights, the way dates are stored.
+- **`src/app/not-found.tsx` and `src/app/error.tsx`** replace Next's English defaults; they sit under the root layout, so the
+  translations are available. A failure of the root layout itself still shows Next's page.
+- **QA tooling** (`scripts/qa/`): a dependency-free DevTools-protocol driver and the offline-language check (`bun run qa:offline`).
 
 ### Why not `[lang]` routes or `next-intl`?
 
@@ -287,7 +299,7 @@ before that person's time is spent.
   - [x] Phase 2 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings fixed (see below)
 - [x] Phase 3: lib-level strings (on branch `feat/hindi-i18n`)
   - [x] Phase 3 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
-- [ ] Phase 4: screens, one PR each (+ council check)
+- [x] Phase 4: screens, one PR each (+ council check)
   - [x] 4a Home: page, summary card, feed widgets (on branch `feat/hindi-i18n`)
     - [x] 4a council check: Opus 5.5 high + GPT Sol 6.2 high reviewed; findings triaged (see below)
   - [x] 4b Add flows (on branch `feat/hindi-i18n`, uncommitted)
@@ -298,7 +310,8 @@ before that person's time is spent.
   - [x] 4b–4f council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 4b–4f council outcome")
 - [x] Phase 5: server messages
   - [x] Phase 5 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 5 council outcome")
-- [ ] Phase 6: QA and hardening (+ council check)
+- [x] Phase 6: QA and hardening
+  - [x] Phase 6 council check: Opus 5.5 high + GPT Sol 6.2 high on the whole branch (see "Phase 6 council outcome")
 
 ### Phase 1 council outcome
 
@@ -397,9 +410,9 @@ toast (production-only service worker), and the date-picker popovers' Hindi labe
 Flagged, left for later phases (not blocking):
 - Server-action and service error strings, zod messages and `crEditConflict` text are still English (Phase 5).
 - Search matches the stored English `title` and the user's `remarks`: a Hindi query will not find an entry by
-  its Hindi-rendered words (D6). Needs a decision in Phase 6.
+  its Hindi-rendered words (D6). Needs a decision in Phase 6. (Decided and done in Phase 6: it matches the shown words too.)
 - Tab titles (`metadata`) such as the login page's "Sign in" are static English.
-- Month boundaries in the insights and statement queries still use the server calendar (see 4a outcome).
+- Month boundaries in the insights and statement queries still use the server calendar (see 4a outcome). (Fixed in Phase 6.)
 - The dev-only login buttons ("Dev user", "Development only: skip Google") stay English.
 
 ### Phase 4a council outcome
@@ -488,7 +501,7 @@ Declined, with reason:
 - **Store a preset id for national holidays (Sol).** Needs a schema change for a cosmetic edge; the exact-spelling rule
   removes the case-insensitive surprise.
 
-Flagged for Phase 6: Intl-formatted default dates in pickers could warn about hydration in a browser with older ICU data
+Flagged for Phase 6 (done): Intl-formatted default dates in pickers could warn about hydration in a browser with older ICU data
 than Node's (not seen; Node and Bun agree on "8 दिस॰ 2026"); add it to the QA list. Hindi strings for the native-speaker
 review are in `docs/I18N-GLOSSARY.md` under Phase 4b–4f.
 
@@ -534,4 +547,121 @@ Declined, with reason:
 - Narrowing `eventHeadline` to a leave type (Opus nit): its callers pass Prisma rows, so the comment now says leave rows only.
 - Catching `throw Error("…")` without `new` in the guard (Opus): not a pattern this codebase uses.
 
-Flagged for later: Next's own default error page (no `error.tsx`) is English; `Deleted by user` stays the stored delete reason.
+Flagged for later (the error page was done in Phase 6): Next's own default error page (no `error.tsx`) is English; `Deleted by user` stays the stored delete reason.
+
+### Phase 6 outcome
+
+**Product decisions (asked, not assumed).**
+1. *Printed statement language:* options were English print (matches D7, needs a per-request language override for the print
+   render), follow the screen (as built), or ask at print time. **Decided: follow the screen.** A Hindi screen prints Hindi; the
+   CSV stays English (D7). Documented in the README and `docs/UX-SPEC.md`.
+2. *Search and Hindi words:* options were leave as is, match the shown words too, or store a Hindi search column (schema change,
+   breaks D6). **Decided: match the shown words too.** `src/lib/search-text.ts` builds each entry's text as the user sees it
+   (`summarizeEvent`: headline, facts, figure, remark, full date) and every query word must appear (case and Unicode normalised);
+   the database match on the stored English title and the remarks is kept, the two are merged newest first. The latest 1,500
+   entries are scanned (`SEARCH_SCAN_LIMIT`); older entries still match by stored title and remarks.
+
+**Month boundaries: one change.** The statement (`currentReportMonth`) and the timeline period already read India's calendar;
+insights (summary card "this month", year start, average per month), the unbilled-bill cutoff in the feed, the calendar's opening
+month, the holidays page's year and the CR "future date" check read the UTC server clock (or the browser's), so between
+00:00 and 05:30 IST on the 1st they disagreed. Decision: dates stay stored as server-local midnights (UTC), so the *bounds* are
+built the same way, but *which month/day it is now* always comes from India: `indiaDate`, `indiaDayStart`, `indiaMonthStart`,
+`indiaYearStart` in `src/lib/utils.ts`, used by `insight-service`, `feed-service`, `report-summary`, `timeline-filters`,
+`event-service` (a CR for today in India was refused as "future" until 05:30 IST), the edit page, holidays and the calendar (the server
+now passes `initialMonth`, which also removes a hydration mismatch between a UTC render and an IST browser). Found on the way: the
+insights counted entries booked for a later month or year as "this month"/"this year" (no upper bound); fixed. Tests:
+`tests/unit/india-calendar.test.tsx` (each fails on the old code).
+
+**Bugs found by the browser pass, with regression tests.**
+- *Range picker (leave, night duty):* tapping a day twice, which the screen said to do for one day, cleared the dates (react-day-picker
+  10 treats one tap as a finished one-day range and the second tap as "clear"); saving then said "please enter the start date", in
+  English and Hindi. The picker now keeps its own two-tap state (`nextRange`): a tap starts a one-day range and the next tap closes it from that day, in either order, even over dates the edit form opened with (the library would have extended them: 10 then 12 over 2-4 gave 2-12). The hint reads "Tap a day for a single day, or the first and last day
+  for a range" (`leaveForm.rangeHint`). `tests/unit/date-range.test.ts`.
+- *Printing in the dark theme:* browsers print without background colours, so a dark-theme statement came out as pale text on white
+  paper. The dark theme (variables and `dark:` variants) is now `@media not print`. `tests/unit/print-theme.test.ts`.
+- *Truncated Hindi:* the insights tiles, the claim detail's "also this month" link and the timeline headline cut meaningful text with
+  an ellipsis at 360 px; they wrap now (headline up to two lines).
+- *Next's default 404 and error pages* were English on a Hindi screen (a deleted entry's link, a stale URL). `src/app/not-found.tsx`
+  and `src/app/error.tsx` speak the user's language. `tests/unit/phase6-pages.test.tsx`.
+- *Hindi consistency (glossary audit):* "हिस्ट्री" and "इतिहास" both appeared (now इतिहास), "स्टेप" and "चरण" both appeared (now चरण).
+  The doc, `src/i18n/glossary.ts` and the catalog agree; `tests/unit/glossary-audit.test.ts` parses the doc's tables and compares
+  them with the checked copy, and forbids the drifting spellings.
+- *Hydration:* the date pickers' trigger text (a default date formatted by `Intl` on the server and again in the browser) has
+  `suppressHydrationWarning`; a browser with older ICU data could word a month differently, which is harmless. No warning was seen
+  in Chrome (console empty on every screen).
+
+**Verified in a real browser** (headless Chrome over the DevTools protocol; local MySQL with seeded legacy-shaped rows; `next dev`
+with the dev-only "Dev user" button; cookie `locale=hi`):
+- Visual pass: 26 screens (home, all four add forms, timeline and a filter, calendar, claims and two bills, statement for two
+  months, insights, leaves, settings, holidays, profile, more, two searches, entry detail) at 360 px and 1280 px, light and dark, in
+  Hindi (104 loads), plus English at 360 px (26 loads), plus the signed-out screens (login, offline, 404) in both. Checked per load:
+  no horizontal scroll, no element past the viewport, clipped text, `<html lang>`, console errors and warnings (none), Latin words left
+  in Hindi (only user-entered text, the dev-only login box, "Google", the switcher's own "English", and the version number).
+- Flows in Hindi against the database: language switch from Settings; record a CR, night duty, travel and leave through the real
+  date-picker popovers (labels checked: Hindi months, weekdays, "पिछले महीने पर जाएं", Latin digits); the claim stepper end to end
+  (bill, passed, paid, three undos with the native confirm dialog); HRMS applied, then the "updated elsewhere" conflict (the entry
+  was moved on in the database while the page was open); edit and delete a CR (native confirm); pay settings (saved, blank basic
+  pay, fractional CR validity), rest day, add holiday; profile (blank name, save); onboarding for a new account through to
+  "Setup complete"; search in Hindi and English.
+- Print: `Page.printToPDF` of the statement in Hindi, light and dark, with and without background graphics.
+- Update prompt (production build): after the service worker was active, its script was changed on disk and `update()` called;
+  the toast "नया वर्जन उपलब्ध है ... रीलोड करें / बाद में" appeared in Hindi.
+- Offline language check, automated: `bun run build && bun run qa:offline` (`scripts/qa/offline-language.ts`, driver
+  `scripts/qa/cdp.ts`): throwaway user and session in the local database, production server, service worker active; English pages
+  stored, switch to Hindi, server stopped for real, reload (a page visited before the switch comes back as the bilingual offline page,
+  never in English; a page visited after it comes back in Hindi), then the same back to English. 21 checks. As a negative control, the
+  `clearPrivateCaches()` call in the language switcher was removed: 4 checks failed (stale English copies stored, and served offline).
+  It refuses any database that is not local and removes what it creates.
+- The local database was restored from a dump taken before the run.
+
+**Not changed, by decision.** Dev-only login buttons, tab titles and metadata stay English (D7); admin stays English (D1, enforced
+by ESLint).
+
+**Flagged, not blocking.**
+- The Hindi month initials under the financial-year chart repeat "अ" three times (अप्रैल, अगस्त, अक्टूबर); the same kind of
+  collision as English "J J J": the position in the financial year says which month, and each bar has a full accessible name.
+- `Deleted by user` stays the stored English delete reason, and "Edited by user" the edit reason (hidden from screens).
+- The native `confirm()` dialogs show the app's translated text but the browser's own button labels.
+- Hindi wording for the native-speaker review: see `docs/I18N-GLOSSARY.md`, "Phase 6".
+
+### Phase 6 council outcome
+
+Two read-only reviews of the whole branch (`git diff main...HEAD` plus the uncommitted work): Opus 5.5 (high) and GPT Sol 6.2 (high).
+Every finding was checked against the code first.
+
+**Fixed (each with a regression test)**
+- *Editing an older leave or credit changed what it was (Sol, high).* The edit form defaulted a leave without `leaveType` to CL and a
+  title-only half-day CR to 1, so a remarks-only save could re-charge the wrong balance. `leaveEditSelection` (from `leaveFieldsOf`,
+  which reads the type from the legacy title) and `crAmountOf` feed the form. `tests/unit/india-calendar.test.tsx`.
+- *One damaged row broke pages and search (Sol).* A `returnDate: "invalid"` threw `RangeError` in the travel summary, the entry detail
+  and the edit page; all three use `parseDate` now, and `matchesShownText` skips a row that still cannot be summarised.
+  `tests/unit/search-text.test.ts`.
+- *Range picker over existing dates (Sol).* Covered above: the picker's own two-tap state (`nextRange`), checked again in Chrome
+  (one tap, two taps, fresh start over a finished range, same day twice, reverse order). `tests/unit/date-range.test.ts`.
+- *Leftover "today" on the UTC clock (Sol and Opus).* `ensureAccruals` (the CL reset and LAP/LHAP credits appeared 05:30 IST late on
+  1 Jan and 1 Jul), the CR validity check (`ledger-service`, the CR report's "expired"), the DA/TA rate date, the CR form's default
+  day and "future" check, the claim stepper's default payment date, onboarding's date and the travel form's fallback now use
+  `indiaDayStart()`. Tests: the ledger default and the CR form's default day at 01:30 IST on 1 Dec.
+- *Error page "Try again" used `reset` (Sol and Opus).* Next 16.5.1 passes `retry`, which fetches the segment again; `reset` only
+  re-renders what already failed. `src/app/error.tsx` calls `retry`.
+- *Admin error page (Sol and Opus).* The root error page followed the member's language inside the English-only admin (D1);
+  `src/app/(admin)/admin/error.tsx` is English with no translations import. The root 404 routing concern raised by Sol did not hold
+  (Next's docs: the root `not-found` handles both `notFound()` and unmatched URLs, inside the root layout).
+- *Search (Sol).* `?q=a&q=b` arrives as a list and crashed the page (now the first value); the pill and the date tile are part of the
+  searchable text; entries on the same day have a fixed order (by id); a monthly bill saved without its month shows its month from
+  its own date instead of the stored English title. `tests/unit/search-text.test.ts`, `tests/unit/event-card-display.test.ts`.
+- *QA script (Sol and Opus).* The throwaway user is created inside the `try`; a user left behind is a failed check; stale and
+  unvisited pages must be the bilingual offline page (not just "not English"); the visited paths are asserted to be stored first.
+  Re-run: 24 checks pass.
+- *Hindi (Sol and Opus).* "भुगतान मार्क हुआ" is now "भुगतान दर्ज हुआ"; "आखिरी चरण पलटें" is now "आखिरी चरण वापस लें" (button and
+  messages); the range hint no longer says "उस तारीख" with nothing before it. D7's row now says printing follows the screen and
+  tab titles (the offline page's too) stay English.
+
+**Declined**
+- *Search loads whole rows (Opus, Sol).* The scan needs almost every column (payload, title, remarks, type) and the page only runs
+  on submit, not per keystroke; a field-level `select` would duplicate `getEvents` for little gain. The 1,500-row cap bounds it.
+- *The print test only reads the CSS source (Opus).* The real print render (`Page.printToPDF`, light and dark) was checked in
+  Chrome; the unit test guards the `@media not print` wrapper from being removed.
+- *"CR-today" test could pass for another rejection (Opus).* The sibling test (tomorrow is refused with `err.cr.future`) proves the
+  check is reached.
+- *Library text "जाएं" against the catalog's "जाएँ" (Opus).* It is react-day-picker's own label; listed for the native-speaker review.
