@@ -12,6 +12,13 @@ export const hi: Messages = {
   "common.search": "खोजें",
   "common.signOut": "साइन आउट",
 
+  "notFound.title": "पेज नहीं मिला",
+  "notFound.body": "यह पेज मौजूद नहीं है, या एंट्री डिलीट हो चुकी है।",
+  "notFound.home": "होम पर जाएँ",
+  "error.title": "कुछ गड़बड़ हो गई",
+  "error.body": "पेज दिखाया नहीं जा सका। फिर से कोशिश करें या होम पर जाएँ।",
+  "error.retry": "फिर से कोशिश करें",
+
   "nav.home": "होम",
   "nav.calendar": "कैलेंडर",
   "nav.timeline": "टाइमलाइन",
@@ -434,7 +441,7 @@ export const hi: Messages = {
   "leaveForm.pickDates": "लीव की तारीखें चुनें",
   "leaveForm.duration": "अवधि",
   "leaveForm.fullDay": "पूरा दिन",
-  "leaveForm.sameDayTwice": "एक दिन के लिए उसी तारीख पर दो बार टैप करें।",
+  "leaveForm.rangeHint": "एक दिन के लिए एक तारीख पर टैप करें; कई दिनों के लिए पहली और आखिरी तारीख पर टैप करें।",
   "leaveForm.balanceChange": { one: "बैलेंस {from} → {to} दिन", other: "बैलेंस {from} → {to} दिन" },
   "leaveForm.notEnough": "इन तारीखों के लिए बैलेंस काफी नहीं है।",
   "leaveForm.notCounted": "गिनती में नहीं (रेस्ट डे/छुट्टी): {dates}",
@@ -532,8 +539,8 @@ export const hi: Messages = {
   "edit.note.billed": "यह एंट्री “{status}” मार्क किए गए मासिक बिल में है। सेव करने पर बिल का कुल बदल जाएगा।",
   "edit.note.billedPaid": "यह एंट्री “{status}” मार्क किए गए मासिक बिल में है। सेव करने पर बिल का कुल बदल जाएगा। अगर राशि बढ़ती है या एंट्री दूसरे महीने में जाती है, तो फर्क की राशि के लिए बिल फिर से खुल जाएगा।",
   "edit.note.crUsed": "यह सीआर “{leave}” में इस्तेमाल हुआ है। जब तक नई तारीख और दिन उसे कवर करते हैं, यह उसी लीव के साथ रहेगा।",
-  "edit.replaces": "सेव करने पर यह एंट्री बदल जाती है। पुरानी एंट्री आपकी हिस्ट्री में “एंट्री एडिट की गई” के रूप में रहती है।",
-  "edit.replacesRecalc": "सेव करने पर यह एंट्री बदल जाती है। पुरानी एंट्री आपकी हिस्ट्री में “एंट्री एडिट की गई” के रूप में रहती है। राशि आपकी मौजूदा पे सेटिंग्स से दोबारा निकाली जाती है।",
+  "edit.replaces": "सेव करने पर यह एंट्री बदल जाती है। पुरानी एंट्री आपके इतिहास में “एंट्री एडिट की गई” के रूप में रहती है।",
+  "edit.replacesRecalc": "सेव करने पर यह एंट्री बदल जाती है। पुरानी एंट्री आपके इतिहास में “एंट्री एडिट की गई” के रूप में रहती है। राशि आपकी मौजूदा पे सेटिंग्स से दोबारा निकाली जाती है।",
 
   // Calendar
   "calendar.prevMonth": "पिछला महीना",
@@ -570,7 +577,7 @@ export const hi: Messages = {
   "claims.figure.received": "मिले",
   "claims.figure.due": "बाकी",
   "claims.figure.shortBy": "कम मिले",
-  "claims.shortPaidNote": "भुगतान मार्क हुआ, लेकिन क्लेम से {amount} कम मिले। बाकी बैलेंस आने पर आखिरी स्टेप पलटें और भुगतान दोबारा दर्ज करें।",
+  "claims.shortPaidNote": "भुगतान दर्ज हुआ, लेकिन क्लेम से {amount} कम मिले। बाकी बैलेंस आने पर आखिरी चरण वापस लें और भुगतान दोबारा दर्ज करें।",
   "claims.paidInFull": "पूरा भुगतान",
   "claims.statement": "{month} का स्टेटमेंट",
   "claims.alsoThisMonth": "इसी महीने: {label} · {amount}",
@@ -589,7 +596,7 @@ export const hi: Messages = {
   "claim.field.paidOn": "भुगतान की तारीख",
   "claim.field.reference": "रेफरेंस (वैकल्पिक)",
   "claim.field.referencePlaceholder": "पे स्लिप का महीना / यूटीआर",
-  "claim.undoStep": "आखिरी स्टेप पलटें",
+  "claim.undoStep": "आखिरी चरण वापस लें",
 
   // Reports and insights (Phase 4e)
   "report.loading": "रिपोर्ट लोड हो रही हैं",
@@ -820,7 +827,7 @@ export const hi: Messages = {
   "err.travel.needTimes": "रवानगी और वापसी का समय या क्लेम का प्रतिशत दर्ज करें",
   "err.travel.duplicate": "{date} को {place} की यात्रा पहले से दर्ज है",
   "err.void.month": "पूरे महीने की जगह अलग-अलग एंट्री डिलीट करें",
-  "err.void.status": "स्थिति-बदलाव पलटने के लिए क्लेम पर “आखिरी स्टेप पलटें” इस्तेमाल करें",
+  "err.void.status": "स्थिति-बदलाव पलटने के लिए क्लेम पर “आखिरी चरण वापस लें” इस्तेमाल करें",
   "err.void.history": "यह इतिहास का रिकॉर्ड है और डिलीट नहीं हो सकता",
   "err.void.crLeave": "इसकी जगह वह लीव एडिट या डिलीट करें जिसमें यह सीआर इस्तेमाल हुआ",
   "err.void.crUsed": "यह सीआर “{leave}” में इस्तेमाल हुआ है। पहले उस लीव को डिलीट करें।",

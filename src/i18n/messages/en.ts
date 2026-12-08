@@ -13,6 +13,13 @@ export const en = {
   "common.search": "Search",
   "common.signOut": "Sign out",
 
+  "notFound.title": "Page not found",
+  "notFound.body": "This page doesn’t exist, or the entry was deleted.",
+  "notFound.home": "Go to Home",
+  "error.title": "Something went wrong",
+  "error.body": "The page could not be shown. Try again, or go back Home.",
+  "error.retry": "Try again",
+
   "nav.home": "Home",
   "nav.calendar": "Calendar",
   "nav.timeline": "Timeline",
@@ -432,7 +439,7 @@ export const en = {
   "leaveForm.pickDates": "Pick leave dates",
   "leaveForm.duration": "Duration",
   "leaveForm.fullDay": "Full day",
-  "leaveForm.sameDayTwice": "Tap the same day twice for a single day.",
+  "leaveForm.rangeHint": "Tap a day for a single day, or the first and last day for a range.",
   "leaveForm.balanceChange": { one: "Balance {from} → {to} day", other: "Balance {from} → {to} days" },
   "leaveForm.notEnough": "Not enough balance for these dates.",
   "leaveForm.notCounted": "Not counted (rest day/holiday): {dates}",

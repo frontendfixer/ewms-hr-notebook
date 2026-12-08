@@ -141,7 +141,7 @@ Please check these Hindi choices:
 - Entry detail: "मुख्यालय से रवाना" (Left HQ), "मकसद" (Purpose), "रात के घंटे", "भुगतान वाला वेटेज", "बैलेंस पर असर",
   "जुड़ी एंट्री" (Related), "{name} में मासिक बिल बना".
 - Edit notes: “एंट्री एडिट की गई” (the history label, matching `event.voided.edited`), and the sentence about a CR used by a leave.
-- Claims: "आपको मिलना बाकी" (Due to you), "सब निपट गया" (All settled), "कम मिले" (Short by), "कम भुगतान हुआ", "आखिरी स्टेप पलटें",
+- Claims: "आपको मिलना बाकी" (Due to you), "सब निपट गया" (All settled), "कम मिले" (Short by), "कम भुगतान हुआ", "आखिरी चरण वापस लें",
   "एंट्री दर्ज हुईं" (first step), "बिल / सीओ7 नंबर".
 - Reports: "{month} की तुलना में {amount}", "ली गई लीव", "कमाए" / "इस्तेमाल" for CR earned / used, "आंशिक इस्तेमाल",
   "आज का बैलेंस", "सीआर कमाए {amount}".
@@ -166,3 +166,15 @@ No new glossary terms. Please check these Hindi choices (all in `src/i18n/messag
 - Claims and delete: "“{from}” से “{to}” पर नहीं जा सकते", "स्थिति सिर्फ मासिक बिल पर बदली जा सकती है", "पूरे महीने की जगह अलग-अलग एंट्री डिलीट करें", "यह इतिहास का रिकॉर्ड है और डिलीट नहीं हो सकता", "इसकी जगह वह लीव एडिट या डिलीट करें जिसमें यह सीआर इस्तेमाल हुआ".
 - Pay and balances: "एनडीए पे लेवल {max} तक देय है (लेवल {next} केवल एमएसीपी से मिलने पर)…", "डीए % बहुत ज्यादा लग रहा है", "बैलेंस पूरे या आधे दिनों में लिखें", "बैलेंस शून्य या उससे ज्यादा होने चाहिए", "सीआर की वैधता 1 से 365 दिन के बीच होनी चाहिए".
 - "सीआर सिर्फ स्पेशल कैजुअल लीव के साथ इस्तेमाल हो सकता है" names the leave type the app actually uses for a CR leave (the English used to say "compensatory rest leave").
+
+### Phase 6 (QA and hardening)
+
+No new glossary terms. Please check these Hindi choices (all in `src/i18n/messages/hi.ts`):
+- 404 and error pages: "पेज नहीं मिला", "यह पेज मौजूद नहीं है, या एंट्री डिलीट हो चुकी है।", "होम पर जाएँ", "कुछ गड़बड़ हो गई", "पेज दिखाया नहीं जा सका। फिर से कोशिश करें या होम पर जाएँ।".
+- Date range hint: "एक दिन के लिए एक तारीख पर टैप करें; कई दिनों के लिए पहली और आखिरी तारीख पर टैप करें।".
+- Unified by the audit: "इतिहास" (not "हिस्ट्री") and "चरण" (not "स्टेप"), so the claims undo reads "आखिरी चरण वापस लें" and the onboarding step is still "चरण 1/3". Confirm.
+- Changed after the council review: "भुगतान दर्ज हुआ" (was "भुगतान मार्क हुआ") and "आखिरी चरण वापस लें" (was "आखिरी चरण पलटें"). The status-change messages still say "पलट दिया गया" / "पलटें"; confirm whether they should follow.
+- react-day-picker's own label reads "पिछले महीने पर जाएं" while the catalog writes "जाएँ"; the library text cannot be changed here.
+- Still mixed on purpose, please confirm: "सेटिंग्स" (the screen) next to the singular "सेटिंग" in running text, and "स्टेटमेंट" for the monthly statement (not a glossary term).
+- The financial-year chart's month letters repeat "अ" (अप्रैल, अगस्त, अक्टूबर); the position in the year says which, like English "J J J". Say if you would rather show two letters.
+
