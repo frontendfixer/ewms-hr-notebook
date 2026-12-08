@@ -75,7 +75,7 @@ export function EventRow({
             />
             <span
               className={cn(
-                "truncate text-sm font-medium",
+                "line-clamp-2 text-sm font-medium",
                 muted && "text-muted-foreground",
               )}
             >

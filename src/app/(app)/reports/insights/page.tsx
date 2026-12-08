@@ -44,8 +44,8 @@ function Stat({
       </span>
       <span className="min-w-0">
         <span className="block text-lg font-bold leading-tight tabular-nums">{value}</span>
-        <span className="block truncate text-xs font-medium">{label}</span>
-        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+        <span className="block break-words text-xs font-medium">{label}</span>
+        <span className="block break-words text-xs text-muted-foreground">{hint}</span>
       </span>
     </Card>
   );

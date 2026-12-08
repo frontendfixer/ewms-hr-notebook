@@ -175,7 +175,7 @@ export default async function SettlementDetailPage({
               className="flex min-h-11 items-center gap-2 hover:underline"
             >
               <SiblingIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1">
                 {t("claims.alsoThisMonth", { label: t(DOMAIN[sibling.domain].label), amount: money(sibling.total) })}
               </span>
               <Badge variant={claimStatusVariant(sibling.status)} className="px-2 py-0 text-[11px]">
