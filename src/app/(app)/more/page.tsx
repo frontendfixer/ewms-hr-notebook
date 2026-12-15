@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, ChevronRight, Palmtree, Settings, ShieldCheck } from "lucide-react";
+import { BarChart3, BookOpen, ChevronRight, Palmtree, Settings, ShieldCheck } from "lucide-react";
 import { getSession, requireUserId } from "@/lib/auth-server";
 import { APP_COMMIT, APP_VERSION_LABEL } from "@/lib/app-version";
 import { isAdminRole } from "@/lib/admin-access";
@@ -94,6 +94,12 @@ export default async function MorePage() {
           label={t("nav.settings")}
           desc={t("more.settingsDesc")}
           icon={Settings}
+        />
+        <MoreRow
+          href="/guide"
+          label={t("nav.guide")}
+          desc={t("more.guideDesc")}
+          icon={BookOpen}
         />
         {isAdmin && (
           <MoreRow

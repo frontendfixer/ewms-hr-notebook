@@ -32,6 +32,7 @@ export const hi: Messages = {
   "nav.menu": "मेन्यू",
   "nav.manage": "प्रबंधन",
   "nav.profile": "प्रोफाइल",
+  "nav.guide": "यूजर गाइड",
 
   "language.title": "भाषा",
   "language.description": "ऐप किस भाषा में दिखे, यह चुनें।",
@@ -40,6 +41,9 @@ export const hi: Messages = {
   "settings.appearanceDescription": "डिफॉल्ट रूप से आपके डिवाइस की सेटिंग के अनुसार रहता है। बदलने के लिए लाइट या डार्क चुनें।",
   "settings.accountTitle": "अकाउंट",
   "settings.accountDescription": "इस डिवाइस से या जिन सभी डिवाइस पर आप साइन इन हैं, उन सभी से अपने अकाउंट से साइन आउट करें।",
+  "settings.helpTitle": "मदद",
+  "settings.helpDescription": "यूजर गाइड कभी भी दोबारा पढ़ें।",
+  "settings.helpLink": "यूजर गाइड खोलें",
 
   "language.error": "भाषा बदली नहीं जा सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
 
@@ -68,6 +72,7 @@ export const hi: Messages = {
   "more.balances": "सीएल {cl} · एलएपी {lap} · एलएचएपी {lhap} · सीआर {cr}",
   "more.reportsDesc": "आँकड़े और सीएसवी एक्सपोर्ट",
   "more.settingsDesc": "पे, अलाउंस, छुट्टियाँ, थीम",
+  "more.guideDesc": "EWMS कैसे इस्तेमाल करें, चरण दर चरण",
   "more.profileAria": "प्रोफाइल: {name}",
   "more.footer": "EWMS · {tagline}",
   "more.version": "वर्जन {version}",
@@ -86,6 +91,7 @@ export const hi: Messages = {
   "login.feature.travel": "ट्रैवल अलाउंस और यात्राएँ",
   "login.feature.credits": "सीआर क्रेडिट और लीव बैलेंस",
   "login.feature.bills": "मासिक बिल और बकाया राशि",
+  "login.guideLink": "EWMS पर नए हैं? यूजर गाइड पढ़ें",
   "login.signedOut": "आप साइन आउट हो गए हैं।",
   "login.unreachable": "Google से कनेक्ट नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
   "login.signingIn": "साइन इन हो रहा है…",
@@ -783,6 +789,7 @@ export const hi: Messages = {
   "onboarding.finish": "सेटअप पूरा करें",
   "onboarding.finishing": "पूरा हो रहा है…",
   "onboarding.complete": "सेटअप पूरा हो गया!",
+  "onboarding.guideLink": "क्या भरें, पता नहीं? यूजर गाइड पढ़ें",
 
   "guide.title": "EWMS यूजर गाइड",
   "guide.intro": "शुरुआत के लिए जरूरी सब कुछ, और हर स्क्रीन की जानकारी।",

@@ -33,6 +33,7 @@ export const en = {
   "nav.menu": "Menu",
   "nav.manage": "Manage",
   "nav.profile": "Profile",
+  "nav.guide": "User guide",
 
   "language.title": "Language",
   "language.description": "Choose the language the app is shown in.",
@@ -41,6 +42,9 @@ export const en = {
   "settings.appearanceDescription": "Follows your device by default. Choose Light or Dark to override.",
   "settings.accountTitle": "Account",
   "settings.accountDescription": "Sign out of your account on this device, or on every device you're signed in on.",
+  "settings.helpTitle": "Help",
+  "settings.helpDescription": "Read the user guide again any time.",
+  "settings.helpLink": "Open the user guide",
 
   "language.error": "Couldn’t change the language. Check your connection and try again.",
 
@@ -69,6 +73,7 @@ export const en = {
   "more.balances": "CL {cl} · LAP {lap} · LHAP {lhap} · CR {cr}",
   "more.reportsDesc": "Insights and CSV export",
   "more.settingsDesc": "Pay, allowances, holidays, appearance",
+  "more.guideDesc": "How to use EWMS, step by step",
   "more.profileAria": "Profile: {name}",
   "more.footer": "EWMS · {tagline}",
   "more.version": "Version {version}",
@@ -87,6 +92,7 @@ export const en = {
   "login.feature.travel": "Travel allowance and journeys",
   "login.feature.credits": "CR credits and leave balances",
   "login.feature.bills": "Monthly bills and what is still due",
+  "login.guideLink": "New to EWMS? Read the user guide",
   "login.signedOut": "You’ve been signed out.",
   "login.unreachable": "Couldn’t reach Google. Check your connection and try again.",
   "login.signingIn": "Signing you in…",
@@ -781,6 +787,7 @@ export const en = {
   "onboarding.finish": "Finish setup",
   "onboarding.finishing": "Finishing…",
   "onboarding.complete": "Setup complete!",
+  "onboarding.guideLink": "Not sure what to fill in? Read the user guide",
 
   "guide.title": "EWMS user guide",
   "guide.intro": "Everything you need to start, and every screen explained.",

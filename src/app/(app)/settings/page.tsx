@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUserId } from "@/lib/auth-server";
 import { getPaySettings } from "@/lib/pay-settings";
 import { getCrExpiryDays } from "@/lib/services/event-service";
@@ -8,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 
 export default async function SettingsPage() {
@@ -51,6 +54,17 @@ export default async function SettingsPage() {
             {t("settings.appearanceDescription")}
           </p>
           <ThemeToggle />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.helpTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-muted-foreground">{t("settings.helpDescription")}</p>
+          <Link href="/guide" className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full")}>
+            {t("settings.helpLink")}
+          </Link>
         </CardContent>
       </Card>
       <Card>

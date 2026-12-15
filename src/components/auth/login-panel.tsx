@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CalendarDays, Loader2, Moon, ShieldCheck, Train, Wallet } from "lucide-react";
 import { BrandDisclaimer, LogoTile } from "@/components/brand/logo";
@@ -142,6 +143,9 @@ export function LoginPanel({
               </li>
             ))}
           </ul>
+          <Link href="/guide" className="text-sm font-medium text-primary hover:underline">
+            {t("login.guideLink")}
+          </Link>
         </div>
 
         <div className="space-y-3">
