@@ -143,6 +143,7 @@ export const insightService = {
       }
     }
 
+    thisMonth.pendingAmount = Math.round(thisMonth.pendingAmount * 100) / 100;
     thisMonth.total =
       thisMonth.cr + thisMonth.leave + thisMonth.nightDuty + thisMonth.travel;
 

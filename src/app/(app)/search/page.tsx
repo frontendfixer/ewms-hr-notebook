@@ -31,8 +31,8 @@ export default async function SearchPage({
   // Two ways to match: the stored English title and the user's remarks (the database), and the words the
   // entries are shown with in this language, so "लीव" or "नाइट ड्यूटी" find entries too.
   const [stored, recent] = await Promise.all([
-    eventService.getEvents(userId, { search: q, limit: RESULT_LIMIT }),
-    eventService.getEvents(userId, { limit: SEARCH_SCAN_LIMIT }),
+    eventService.getEvents(userId, { search: q, limit: RESULT_LIMIT, rootOnly: true }),
+    eventService.getEvents(userId, { limit: SEARCH_SCAN_LIMIT, rootOnly: true }),
   ]);
   const events = mergeSearchResults(stored, recent, q, i18n, RESULT_LIMIT);
 

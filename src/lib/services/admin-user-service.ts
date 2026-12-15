@@ -86,7 +86,9 @@ function suspendedWhere(now: Date): Prisma.UserWhereInput {
 
 export const adminUserService = {
   countAdmins(): Promise<number> {
-    return prisma.user.count({ where: ADMIN_WHERE });
+    return prisma.user.count({
+      where: { AND: [ADMIN_WHERE, { NOT: suspendedWhere(new Date()) }] },
+    });
   },
 
   async list(input: {

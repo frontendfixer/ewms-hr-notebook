@@ -265,7 +265,7 @@ describe("catalog of server messages", () => {
   it("a stored English title is never built from these messages", () => {
     // Anything the database keeps goes through tEnglish with its own keys, not through `err.*`.
     const service = readFileSync(path.join(process.cwd(), "src/lib/services/event-service.ts"), "utf8");
-    const titles = [...service.matchAll(/title:\s*(`[^`]*`|"[^"]*")/g)].map((m) => m[1]);
+    const titles = [...service.matchAll(/title:\s*(?:truncateTitle\()?(`[^`]*`|"[^"]*")/g)].map((m) => m[1]);
     expect(titles.length).toBeGreaterThan(5);
     for (const title of titles) expect(title).not.toContain("err.");
   });

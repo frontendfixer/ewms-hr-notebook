@@ -18,7 +18,7 @@ function calendarTitle(e: Parameters<typeof summarizeEvent>[0], i18n: I18n): str
 export default async function CalendarPage() {
   const userId = await requireUserId();
   const i18n = await getI18n();
-  const events = await eventService.getEvents(userId, { limit: 500 });
+  const events = await eventService.getEvents(userId, { limit: 500, rootOnly: true });
 
   const eventsByDate: Record<
     string,

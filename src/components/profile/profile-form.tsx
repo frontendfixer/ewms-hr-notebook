@@ -9,9 +9,11 @@ import { updateProfile } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { weekdayNames } from "@/lib/rest-day";
 import { useI18n } from "@/i18n/client";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type ProfileFormProps = {
   name: string;
+  personnelNo: string;
   designation: string;
   department: string;
   /** Weekly rest day as `Date.getDay()`. */
@@ -20,6 +22,7 @@ type ProfileFormProps = {
 
 export function ProfileForm({
   name,
+  personnelNo,
   designation,
   department,
   restWeekday,
@@ -31,6 +34,7 @@ export function ProfileForm({
   return (
     <form
       className="space-y-4"
+      onReset={keepFormValues}
       action={(formData) => {
         startTransition(async () => {
           if (toastResult(await updateProfile(formData), t("profile.saved"))) {
@@ -42,6 +46,18 @@ export function ProfileForm({
       <div>
         <Label htmlFor="profile-name">{t("common.name")}</Label>
         <Input id="profile-name" name="name" defaultValue={name} required />
+      </div>
+      <div>
+        <Label htmlFor="profile-personnel-no">{t("profile.personnelNo")}</Label>
+        <Input
+          id="profile-personnel-no"
+          name="personnelNo"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={40}
+          placeholder={t("profile.personnelNoPlaceholder")}
+          defaultValue={personnelNo}
+        />
       </div>
       <div>
         <Label htmlFor="profile-designation">{t("profile.designation")}</Label>

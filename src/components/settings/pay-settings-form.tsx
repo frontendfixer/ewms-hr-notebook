@@ -17,6 +17,7 @@ import {
   NDA_MAX_PAY_LEVEL,
 } from "@/lib/calculations/allowances";
 import { formatCurrency, formatCurrencyExact } from "@/lib/utils";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type PaySettingsFormProps = {
   basicPay: number;
@@ -66,6 +67,7 @@ export function PaySettingsForm(props: PaySettingsFormProps) {
       </CardHeader>
       <CardContent>
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             const result = await updatePaySettings(fd);
             if (toastResult(result, t("settings.saved"))) router.refresh();

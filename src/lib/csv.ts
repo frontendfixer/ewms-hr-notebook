@@ -3,7 +3,7 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
   const escape = (value: string | number | null | undefined) => {
     let s = value == null ? "" : String(value);
     // Stop spreadsheet apps from treating free text (remarks) as a formula.
-    if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    if (typeof value === "string" && /^[=+\-@\t\r\n]/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "\uFEFF" + rows.map((r) => r.map(escape).join(",")).join("\r\n");

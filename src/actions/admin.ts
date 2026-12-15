@@ -11,6 +11,7 @@ import {
   ADMIN_ROLE,
   USER_ROLE,
   isAdminRole,
+  isBanActive,
   moderationRefusal,
   type ModerationAction,
 } from "@/lib/admin-access";
@@ -54,18 +55,23 @@ async function loadTarget(userId: unknown) {
   if (typeof userId !== "string" || !userId) throw new GuardError("Choose a user");
   const target = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true },
+    select: { id: true, role: true, banned: true, banExpires: true },
   });
   if (!target) throw new GuardError("That user no longer exists");
   return target;
 }
 
-async function guard(action: ModerationAction, actorId: string, target: { id: string; role: string | null }) {
+async function guard(
+  action: ModerationAction,
+  actorId: string,
+  target: { id: string; role: string | null; banned: boolean | null; banExpires: Date | null },
+) {
   const refusal = moderationRefusal({
     action,
     actorId,
     targetId: target.id,
     targetIsAdmin: isAdminRole(target.role),
+    targetBanned: isBanActive(target),
     adminCount: await adminUserService.countAdmins(),
   });
   if (refusal) throw new GuardError(refusal);

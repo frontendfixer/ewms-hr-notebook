@@ -60,14 +60,18 @@ export function moderationRefusal(input: {
   actorId: string;
   targetId: string;
   targetIsAdmin: boolean;
+  targetBanned?: boolean;
   /** Admins in the system right now. */
   adminCount: number;
 }): string | null {
-  const { action, actorId, targetId, targetIsAdmin, adminCount } = input;
+  const { action, actorId, targetId, targetIsAdmin, targetBanned, adminCount } = input;
   if (actorId === targetId) {
     return action === "suspend"
       ? "You can't suspend yourself"
       : "You can't change your own role. Ask another admin.";
+  }
+  if (action === "make-admin" && targetBanned) {
+    return "Unsuspend this user before making them an admin";
   }
   if (action === "suspend" && targetIsAdmin) {
     return "Remove their admin role before suspending them";

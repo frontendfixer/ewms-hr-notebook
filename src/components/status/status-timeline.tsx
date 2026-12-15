@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/translate";
 import { cn, formatCurrency, indiaDayStart } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DatePicker, Label } from "@/components/localized-pickers";
@@ -12,8 +13,9 @@ import { revertClaimStatus, transitionClaimStatus } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { formatLocalDateValue } from "@/lib/date-values";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Check, Undo2 } from "lucide-react";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type ClaimStatus =
   | "DRAFT"
@@ -59,10 +61,13 @@ export function StatusTimeline({
   const currentIdx = steps.indexOf(currentStatus);
   const today = formatLocalDateValue(indiaDayStart());
 
+  const [undoOpen, setUndoOpen] = useState(false);
+
   const undo = () => {
-    if (!confirm(t("claim.undoConfirm"))) return;
     startTransition(async () => {
-      if (toastResult(await revertClaimStatus(claimEventId), t("claim.undone"))) {
+      const result = await revertClaimStatus(claimEventId);
+      setUndoOpen(false);
+      if (toastResult(result, t("claim.undone"))) {
         router.refresh();
       }
     });
@@ -118,6 +123,7 @@ export function StatusTimeline({
               {isNext && (
                 <form
                   className="mt-2 space-y-2 rounded-xl border border-border p-3"
+                  onReset={keepFormValues}
                   action={async (fd) => {
                     const result = await transitionClaimStatus(fd);
                     if (toastResult(result, t(`claim.action.marked.${step as StepAction}`))) {
@@ -134,33 +140,7 @@ export function StatusTimeline({
                     </div>
                   )}
                   {step === "PAID" && (
-                    <>
-                      <div>
-                        <Label htmlFor="paid-amount">{t("claim.field.received")}</Label>
-                        <Input
-                          id="paid-amount"
-                          name="amount"
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          step={0.01}
-                          defaultValue={outstanding}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <Label>{t("claim.field.paidOn")}</Label>
-                        <DatePicker name="paymentDate" defaultValue={today} />
-                      </div>
-                      <div>
-                        <Label htmlFor="paymentReference">{t("claim.field.reference")}</Label>
-                        <Input
-                          id="paymentReference"
-                          name="paymentReference"
-                          placeholder={t("claim.field.referencePlaceholder")}
-                        />
-                      </div>
-                    </>
+                    <PaymentFields idPrefix="paid" amount={outstanding} today={today} t={t} />
                   )}
                   <SubmitButton
                     size="sm"
@@ -176,19 +156,97 @@ export function StatusTimeline({
           </div>
         );
       })}
+      {currentStatus === "PAID" && shortPaid > 0 && (
+        <form
+          className="mb-3 space-y-2 rounded-xl border border-border p-3"
+          onReset={keepFormValues}
+          action={async (fd) => {
+            const result = await transitionClaimStatus(fd);
+            if (toastResult(result, t("claim.action.recordedBalance"))) {
+              router.refresh();
+            }
+          }}
+        >
+          <input type="hidden" name="claimEventId" value={claimEventId} />
+          <input type="hidden" name="toStatus" value="PAID" />
+          <PaymentFields idPrefix="balance" amount={shortPaid} today={today} t={t} />
+          <SubmitButton
+            size="sm"
+            disabled={pending}
+            pendingLabel={t("common.saving")}
+            className="h-10 w-full sm:w-auto"
+          >
+            {t("claim.action.recordBalance")}
+          </SubmitButton>
+        </form>
+      )}
       {currentIdx > 0 && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
           className="h-10"
-          onClick={undo}
+          onClick={() => setUndoOpen(true)}
           disabled={pending}
         >
           <Undo2 className="h-4 w-4" />
           {t("claim.undoStep")}
         </Button>
       )}
+      <ConfirmDialog
+        open={undoOpen}
+        onOpenChange={setUndoOpen}
+        title={t("claim.undoTitle")}
+        description={t("claim.undoConfirm")}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("claim.undoStep")}
+        pendingLabel={t("common.saving")}
+        pending={pending}
+        onConfirm={undo}
+      />
     </div>
+  );
+}
+
+/** Amount, date and reference for a payment: the first one, or a later balance. */
+function PaymentFields({
+  idPrefix,
+  amount,
+  today,
+  t,
+}: {
+  idPrefix: string;
+  amount: number;
+  today: string;
+  t: Translator;
+}) {
+  return (
+    <>
+      <div>
+        <Label htmlFor={`${idPrefix}-amount`}>{t("claim.field.received")}</Label>
+        <Input
+          id={`${idPrefix}-amount`}
+          name="amount"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step={0.01}
+          defaultValue={amount}
+          required
+        />
+      </div>
+      <div>
+        <Label>{t("claim.field.paidOn")}</Label>
+        <DatePicker name="paymentDate" defaultValue={today} />
+      </div>
+      <div>
+        <Label htmlFor={`${idPrefix}-reference`}>{t("claim.field.reference")}</Label>
+        <Input
+          id={`${idPrefix}-reference`}
+          name="paymentReference"
+          placeholder={t("claim.field.referencePlaceholder")}
+        />
+      </div>
+    </>
   );
 }

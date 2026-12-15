@@ -8,7 +8,7 @@ import {
   WorkEventType,
   type WorkEvent,
 } from "@/generated/prisma/client";
-import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
+import { INTERACTIVE_TX_OPTIONS, lockUserRow, lockWorkEventRow, prisma } from "@/lib/db";
 import { DEFAULT_CR_EXPIRY_DAYS, SETTING_KEYS } from "@/lib/design-tokens";
 import { addDays, eachDayInclusive, formatDate, indiaDayStart, startOfDay } from "@/lib/utils";
 import { isRestWeekday } from "@/lib/rest-day";
@@ -124,6 +124,12 @@ type Tx = Prisma.TransactionClient;
 
 type VoidAction = "edited" | "deleted";
 const VOID_TITLE_PREFIX: Record<VoidAction, string> = { edited: "Edited", deleted: "Deleted" };
+const MAX_EVENT_TITLE = 191;
+
+/** Clamp generated titles so MySQL VARCHAR(191) never overflows on create, edit, or delete. */
+function truncateTitle(title: string): string {
+  return title.length <= MAX_EVENT_TITLE ? title : `${title.slice(0, MAX_EVENT_TITLE - 1)}…`;
+}
 
 /**
  * Void an event and its children, posting reversing ledger entries. Each void
@@ -136,12 +142,16 @@ async function voidTree(
   eventId: string,
   action: VoidAction,
   reason?: string,
+  isRoot = true,
 ): Promise<void> {
   const event = await tx.workEvent.findFirst({
     where: { id: eventId, userId, voidedAt: null },
     include: { ledgerEntries: true },
   });
-  if (!event) return;
+  if (!event) {
+    if (isRoot) throw new UserError("err.entry.notFound");
+    return;
+  }
 
   const children = await tx.workEvent.findMany({
     where: { parentEventId: event.id, userId, voidedAt: null },
@@ -149,7 +159,7 @@ async function voidTree(
   });
 
   for (const child of children) {
-    await voidTree(tx, userId, child.id, action, reason);
+    await voidTree(tx, userId, child.id, action, reason, false);
   }
 
   const voidEv = await tx.workEvent.create({
@@ -158,17 +168,22 @@ async function voidTree(
       eventType: WorkEventType.EVENT_VOIDED,
       domain: EventDomain.META,
       occurredAt: new Date(),
-      title: `${VOID_TITLE_PREFIX[action]}: ${event.title}`,
+      title: truncateTitle(`${VOID_TITLE_PREFIX[action]}: ${event.title}`),
       parentEventId: event.id,
       remarks: reason,
       payload: { voidedEventId: event.id, action },
     },
   });
 
-  await tx.workEvent.update({
-    where: { id: event.id },
+  // Atomically claim the row so concurrent delete/edit requests cannot double-void
+  // or write duplicate compensating ledger entries.
+  const claimed = await tx.workEvent.updateMany({
+    where: { id: event.id, userId, voidedAt: null },
     data: { voidedAt: new Date(), voidingEventId: voidEv.id },
   });
+  if (claimed.count === 0) {
+    throw new UserError("err.entry.notFound");
+  }
 
   for (const entry of event.ledgerEntries) {
     await tx.ledgerEntry.create({
@@ -187,9 +202,13 @@ async function voidTree(
 }
 
 /** The CR_CONSUMED events (each with its leave) that use any of these credits. */
-async function findCrConsumptions(userId: string, creditIds: string[]) {
+async function findCrConsumptions(
+  userId: string,
+  creditIds: string[],
+  db: Tx | typeof prisma = prisma,
+) {
   if (creditIds.length === 0) return [];
-  const used = await prisma.workEvent.findMany({
+  const used = await db.workEvent.findMany({
     where: { userId, eventType: WorkEventType.CR_CONSUMED, voidedAt: null },
     include: { parentEvent: true },
   });
@@ -198,8 +217,12 @@ async function findCrConsumptions(userId: string, creditIds: string[]) {
   );
 }
 
-async function findCrUsage(userId: string, creditIds: string[]) {
-  return (await findCrConsumptions(userId, creditIds))[0] ?? null;
+async function findCrUsage(
+  userId: string,
+  creditIds: string[],
+  db: Tx | typeof prisma = prisma,
+) {
+  return (await findCrConsumptions(userId, creditIds, db))[0] ?? null;
 }
 
 type LeavePayload = {
@@ -350,6 +373,18 @@ export const eventService = {
     if (conflict) throw conflict;
 
     return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+      const duplicateInTx = await tx.workEvent.findFirst({
+        where: {
+          userId,
+          eventType: WorkEventType.HOLIDAY_WORK_RECORDED,
+          occurredAt: workDate,
+          voidedAt: null,
+          ...(replaced ? { NOT: { id: replaced.id } } : {}),
+        },
+      });
+      if (duplicateInTx) throw new UserError("err.cr.duplicate", { date: workDate });
+
       if (replaced) {
         await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
@@ -359,7 +394,7 @@ export const eventService = {
           eventType: WorkEventType.HOLIDAY_WORK_RECORDED,
           domain: EventDomain.CR,
           occurredAt: workDate,
-          title: `CR work (${day.label}) — ${formatDate(workDate)}`,
+          title: truncateTitle(`CR work (${day.label}) — ${formatDate(workDate)}`),
           remarks: input.remarks,
           correlationId,
           payload: {
@@ -463,13 +498,14 @@ export const eventService = {
     end: Date,
     duration: string,
     excludeEventId?: string,
+    db: Tx | typeof prisma = prisma,
   ) {
-    const candidates = await prisma.workEvent.findMany({
+    const candidates = await db.workEvent.findMany({
       where: {
         userId,
         eventType: WorkEventType.LEAVE_RECORDED,
         voidedAt: null,
-        occurredAt: { lte: end, gte: addDays(start, -400) },
+        occurredAt: { lte: end },
         ...(excludeEventId ? { NOT: { id: excludeEventId } } : {}),
       },
     });
@@ -559,6 +595,34 @@ export const eventService = {
       : `${leaveTypeShortLabel(input.leaveType, tEnglish)} leave — ${rangeLabel}${halfLabel}`;
 
     return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+
+      // Re-verify overlap and balance under the per-user lock so concurrent submits
+      // cannot create overlapping leaves or overdraw balances.
+      const overlapInTx = await this.findOverlappingLeave(
+        userId,
+        start,
+        end,
+        input.duration,
+        replaced?.id,
+        tx,
+      );
+      if (overlapInTx) {
+        throw new UserError("err.leave.overlap", { leave: (i18n) => eventHeadline(overlapInTx, i18n) });
+      }
+      if (account && isBalanceDeductingLeaveType(input.leaveType)) {
+        const balancesInTx = await ledgerService.getBalances(userId, replaced?.id, tx);
+        const availableInTx = balancesInTx[account] ?? 0;
+        if (availableInTx < days) {
+          const leaveType = input.leaveType;
+          throw new UserError("err.leave.notEnough", {
+            type: (i18n) => leaveTypeShortLabel(leaveType, i18n.t),
+            count: availableInTx,
+            days,
+          });
+        }
+      }
+
       // Void first so CR the old leave used is free again for the allocation.
       if (replaced) {
         await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
@@ -585,7 +649,7 @@ export const eventService = {
           eventType: WorkEventType.LEAVE_RECORDED,
           domain: EventDomain.LEAVE,
           occurredAt: start,
-          title: leaveTitle,
+          title: truncateTitle(leaveTitle),
           remarks: input.reason,
           correlationId,
           payload: {
@@ -711,41 +775,44 @@ export const eventService = {
   },
 
   async adjustLeaveBalances(userId: string, input: LeaveBalanceAdjustInput) {
-    const current = await ledgerService.getBalances(userId);
-    const targets = [
-      {
-        account: LedgerAccount.LEAVE_CL,
-        current: current.LEAVE_CL ?? 0,
-        target: input.clBalance,
-        label: "CL",
-      },
-      {
-        account: LedgerAccount.LEAVE_LAP,
-        current: current.LEAVE_LAP ?? 0,
-        target: input.lapBalance,
-        label: "LAP",
-      },
-      {
-        account: LedgerAccount.LEAVE_LHAP,
-        current: current.LEAVE_LHAP ?? 0,
-        target: input.lhapBalance,
-        label: "LHAP",
-      },
-    ];
-
-    const deltas = targets
-      .map((t) => ({ ...t, delta: t.target - t.current }))
-      .filter((t) => t.delta !== 0);
-
-    if (deltas.length === 0) return null;
+    const today = indiaDayStart();
 
     return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+      const current = await ledgerService.getBalances(userId, undefined, tx);
+      const targets = [
+        {
+          account: LedgerAccount.LEAVE_CL,
+          current: current.LEAVE_CL ?? 0,
+          target: input.clBalance,
+          label: "CL",
+        },
+        {
+          account: LedgerAccount.LEAVE_LAP,
+          current: current.LEAVE_LAP ?? 0,
+          target: input.lapBalance,
+          label: "LAP",
+        },
+        {
+          account: LedgerAccount.LEAVE_LHAP,
+          current: current.LEAVE_LHAP ?? 0,
+          target: input.lhapBalance,
+          label: "LHAP",
+        },
+      ];
+
+      const deltas = targets
+        .map((t) => ({ ...t, delta: Math.round((t.target - t.current) * 100) / 100 }))
+        .filter((t) => t.delta !== 0);
+
+      if (deltas.length === 0) return null;
+
       const adjustment = await tx.workEvent.create({
         data: {
           userId,
           eventType: WorkEventType.LEAVE_LEDGER_ADJUSTMENT,
           domain: EventDomain.LEAVE,
-          occurredAt: new Date(),
+          occurredAt: today,
           title: "Leave balance updated",
           remarks: input.reason,
           payload: {
@@ -764,7 +831,7 @@ export const eventService = {
             eventId: adjustment.id,
             account,
             amount: delta,
-            occurredAt: new Date(),
+            occurredAt: today,
             metadata: { leaveType: label, reason: input.reason },
           },
         });
@@ -823,6 +890,23 @@ export const eventService = {
     }
 
     return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+      const existingInTx = await tx.workEvent.findMany({
+        where: {
+          userId,
+          eventType: WorkEventType.NIGHT_DUTY_RECORDED,
+          voidedAt: null,
+          occurredAt: { in: dates },
+          ...(replaced ? { NOT: { id: replaced.id } } : {}),
+        },
+        select: { occurredAt: true },
+      });
+      if (existingInTx.length > 0) {
+        const taken = existingInTx.map((e) => e.occurredAt);
+        throw new UserError("err.nd.duplicate", {
+          dates: ({ locale }) => taken.map((d) => formatDate(d, locale)).join(", "),
+        });
+      }
       if (replaced) {
         await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
@@ -905,7 +989,7 @@ export const eventService = {
       throw new UserError("err.travel.needTimes");
     }
 
-    const duplicate = await prisma.workEvent.findFirst({
+    const sameDayTravels = await prisma.workEvent.findMany({
       where: {
         userId,
         eventType: WorkEventType.TRAVEL_RECORDED,
@@ -913,21 +997,37 @@ export const eventService = {
         occurredAt: journeyDate,
         ...(replaced ? { NOT: { id: replaced.id } } : {}),
       },
+      select: { payload: true },
     });
-    if (duplicate) {
-      const p = duplicate.payload as { to?: string; departureTime?: string };
-      if (
+    const isSameJourney = (payload: unknown) => {
+      const p = payload as { to?: string; departureTime?: string };
+      return (
         p.to?.trim().toLowerCase() === input.to.trim().toLowerCase() &&
         (p.departureTime ?? null) === (input.departureTime ?? null)
-      ) {
-        throw new UserError("err.travel.duplicate", { place: input.to, date: journeyDate });
-      }
+      );
+    };
+    if (sameDayTravels.some((t) => isSameJourney(t.payload))) {
+      throw new UserError("err.travel.duplicate", { place: input.to, date: journeyDate });
     }
 
     const dailyRate = taRateOn(pay, journeyDate);
     const amount = calculateTaAmount(dailyRate, claimPercent);
 
     return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+      const sameDayInTx = await tx.workEvent.findMany({
+        where: {
+          userId,
+          eventType: WorkEventType.TRAVEL_RECORDED,
+          voidedAt: null,
+          occurredAt: journeyDate,
+          ...(replaced ? { NOT: { id: replaced.id } } : {}),
+        },
+        select: { payload: true },
+      });
+      if (sameDayInTx.some((t) => isSameJourney(t.payload))) {
+        throw new UserError("err.travel.duplicate", { place: input.to, date: journeyDate });
+      }
       if (replaced) {
         await voidTree(tx, userId, replaced.id, "edited", EDIT_REASON);
       }
@@ -937,7 +1037,7 @@ export const eventService = {
           eventType: WorkEventType.TRAVEL_RECORDED,
           domain: EventDomain.TRAVEL,
           occurredAt: journeyDate,
-          title: `Travel — ${input.to}`,
+          title: truncateTitle(`Travel — ${input.to}`),
           remarks: input.remarks,
           payload: {
             journeyDate: journeyDate.toISOString(),
@@ -971,44 +1071,51 @@ export const eventService = {
   },
 
   async transitionClaimStatus(userId: string, input: StatusTransitionInput) {
-    const claim = await prisma.workEvent.findFirst({
-      where: { id: input.claimEventId, userId, voidedAt: null },
-    });
-    if (!claim) throw new UserError("err.claim.notFound");
-
-    if (claim.eventType !== WorkEventType.MONTHLY_CLAIM_SETTLEMENT) {
-      throw new UserError("err.claim.notMonthly");
-    }
-
-    const summary = await monthlyClaimService.getSettlementSummary(claim.id);
-    const current = summary.status;
-    const next = claimStatusService.getNextStatus(current);
-    if (next !== input.toStatus) {
-      const to = input.toStatus;
-      throw new UserError("err.claim.badStep", {
-        from: (i18n) => claimStatusLabel(current, i18n.t),
-        to: (i18n) => claimStatusLabel(to, i18n.t),
-      });
-    }
-
     const eventTypeMap: Partial<Record<ClaimStatus, WorkEventType>> = {
       BILL_SUBMITTED: WorkEventType.BILL_SUBMITTED,
       PASSED: WorkEventType.CLAIM_PASSED,
       PAID: WorkEventType.PAYMENT_RECEIVED,
     };
 
-    const eventType =
-      eventTypeMap[input.toStatus] ?? WorkEventType.STATUS_CHANGED;
-    const amount =
-      input.toStatus === ClaimStatus.PAID
-        ? (input.amount ?? summary.outstanding)
-        : input.amount;
-    const paymentDate =
-      input.toStatus === ClaimStatus.PAID
-        ? (input.paymentDate ?? new Date())
-        : input.paymentDate;
-
     return prisma.$transaction(async (tx) => {
+      await lockWorkEventRow(tx, userId, input.claimEventId);
+
+      const claim = await tx.workEvent.findFirst({
+        where: { id: input.claimEventId, userId, voidedAt: null },
+      });
+      if (!claim) throw new UserError("err.claim.notFound");
+
+      if (claim.eventType !== WorkEventType.MONTHLY_CLAIM_SETTLEMENT) {
+        throw new UserError("err.claim.notMonthly");
+      }
+
+      const summary = await monthlyClaimService.getSettlementSummary(claim.id, tx);
+      const current = summary.status;
+      const next = claimStatusService.getNextStatus(current);
+      // Allow a follow-up payment when a bill was marked Paid for less than the claimed total.
+      const isBalancePayment =
+        current === ClaimStatus.PAID &&
+        input.toStatus === ClaimStatus.PAID &&
+        summary.shortPaid > 0;
+      if (next !== input.toStatus && !isBalancePayment) {
+        const to = input.toStatus;
+        throw new UserError("err.claim.badStep", {
+          from: (i18n) => claimStatusLabel(current, i18n.t),
+          to: (i18n) => claimStatusLabel(to, i18n.t),
+        });
+      }
+
+      const eventType =
+        eventTypeMap[input.toStatus] ?? WorkEventType.STATUS_CHANGED;
+      const amount =
+        input.toStatus === ClaimStatus.PAID
+          ? (input.amount ?? summary.outstanding)
+          : input.amount;
+      const paymentDate =
+        input.toStatus === ClaimStatus.PAID
+          ? (input.paymentDate ?? new Date())
+          : input.paymentDate;
+
       const statusEvent = await tx.workEvent.create({
         data: {
           userId,
@@ -1055,48 +1162,97 @@ export const eventService = {
 
   /** Undo the latest status step on a monthly settlement. */
   async revertClaimStatus(userId: string, settlementId: string) {
-    const settlement = await prisma.workEvent.findFirst({
-      where: {
-        id: settlementId,
-        userId,
-        eventType: WorkEventType.MONTHLY_CLAIM_SETTLEMENT,
-        voidedAt: null,
-      },
-    });
-    if (!settlement) throw new UserError("err.claim.notFound");
-
-    const last = await prisma.workEvent.findFirst({
-      where: {
-        parentEventId: settlementId,
-        userId,
-        voidedAt: null,
-        eventType: { in: STATUS_EVENT_TYPES },
-      },
-      orderBy: { recordedAt: "desc" },
-    });
-    if (!last) throw new UserError("err.claim.nothingToUndo");
-    const previous = (last.payload as { from?: ClaimStatus }).from ?? ClaimStatus.DRAFT;
-
     return prisma.$transaction(async (tx) => {
+      await lockWorkEventRow(tx, userId, settlementId);
+
+      const settlement = await tx.workEvent.findFirst({
+        where: {
+          id: settlementId,
+          userId,
+          eventType: WorkEventType.MONTHLY_CLAIM_SETTLEMENT,
+          voidedAt: null,
+        },
+      });
+      if (!settlement) throw new UserError("err.claim.notFound");
+
+      const last = await tx.workEvent.findFirst({
+        where: {
+          parentEventId: settlementId,
+          userId,
+          voidedAt: null,
+          eventType: { in: STATUS_EVENT_TYPES },
+        },
+        orderBy: { recordedAt: "desc" },
+      });
+      if (!last) throw new UserError("err.claim.nothingToUndo");
+      // Never undo an automatic supplementary reopen (that would flip an unpaid bill back to PAID).
+      if ((last.payload as { reason?: string } | null)?.reason === "supplementary") {
+        throw new UserError("err.claim.nothingToUndo");
+      }
+      const previous = (last.payload as { from?: ClaimStatus }).from ?? ClaimStatus.DRAFT;
+
       const voidEv = await tx.workEvent.create({
         data: {
           userId,
           eventType: WorkEventType.EVENT_VOIDED,
           domain: EventDomain.META,
           occurredAt: new Date(),
-          title: `Undone: ${last.title}`,
+          title: truncateTitle(`Undone: ${last.title}`),
           parentEventId: last.id,
           payload: { voidedEventId: last.id, action: "undone" },
         },
       });
-      await tx.workEvent.update({
-        where: { id: last.id },
+      const claimed = await tx.workEvent.updateMany({
+        where: { id: last.id, userId, voidedAt: null },
         data: { voidedAt: new Date(), voidingEventId: voidEv.id },
       });
-      const existingPayload = settlement.payload as Prisma.JsonObject;
+      if (claimed.count === 0) throw new UserError("err.claim.nothingToUndo");
+
+      // Rebuild cached bill/payment metadata from remaining active steps so reverted fields don't linger.
+      const remainingSteps = await tx.workEvent.findMany({
+        where: {
+          parentEventId: settlementId,
+          userId,
+          voidedAt: null,
+          eventType: { in: STATUS_EVENT_TYPES },
+        },
+        orderBy: { recordedAt: "asc" },
+      });
+      let billNumber: string | undefined;
+      let paymentDate: string | undefined;
+      let paymentReference: string | undefined;
+      for (const step of remainingSteps) {
+        const p = step.payload as {
+          billNumber?: string;
+          paymentDate?: string;
+          paymentReference?: string;
+        };
+        if (p.billNumber) billNumber = p.billNumber;
+        if (p.paymentDate) paymentDate = p.paymentDate;
+        if (p.paymentReference) paymentReference = p.paymentReference;
+      }
+
+      const {
+        billNumber: _oldBill,
+        paymentDate: _oldDate,
+        paymentReference: _oldRef,
+        ...restPayload
+      } = (settlement.payload as Prisma.JsonObject) ?? {};
+      void _oldBill;
+      void _oldDate;
+      void _oldRef;
+
       await tx.workEvent.update({
         where: { id: settlementId },
-        data: { payload: { ...existingPayload, currentStatus: previous } },
+        data: {
+          payload: {
+            ...restPayload,
+            currentStatus: previous,
+            ...(billNumber ? { billNumber } : {}),
+            ...(paymentDate ? { paymentDate } : {}),
+            ...(paymentReference ? { paymentReference } : {}),
+          },
+        },
       });
       return previous;
     }, INTERACTIVE_TX_OPTIONS);
@@ -1117,6 +1273,9 @@ export const eventService = {
     // Voiding a void would reverse the reversal and bring the old balance back.
     if (root.eventType === WorkEventType.EVENT_VOIDED) {
       throw new UserError("err.void.history");
+    }
+    if (root.eventType === WorkEventType.LEAVE_LEDGER_ADJUSTMENT) {
+      throw new UserError("err.void.adjustment");
     }
     if (root.eventType === WorkEventType.CR_CONSUMED) {
       throw new UserError("err.void.crLeave");
@@ -1148,10 +1307,17 @@ export const eventService = {
       throw new UserError("err.void.crUsed", { leave: (i18n) => eventHeadline(user, i18n) });
     }
 
-    return prisma.$transaction(
-      (tx) => voidTree(tx, userId, targetId, "deleted", reason),
-      INTERACTIVE_TX_OPTIONS,
-    );
+    return prisma.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
+      if (creditIds.length > 0) {
+        const usageInTx = await findCrUsage(userId, creditIds, tx);
+        if (usageInTx) {
+          const user = usageInTx.parentEvent;
+          throw new UserError("err.void.crUsed", { leave: (i18n) => eventHeadline(user, i18n) });
+        }
+      }
+      await voidTree(tx, userId, targetId, "deleted", reason);
+    }, INTERACTIVE_TX_OPTIONS);
   },
 
   async getEvents(
@@ -1208,7 +1374,7 @@ export const eventService = {
 
     return prisma.workEvent.findMany({
       where,
-      orderBy: { occurredAt: "desc" },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
       take: options.limit === null ? undefined : options.limit ?? 50,
       ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
     });

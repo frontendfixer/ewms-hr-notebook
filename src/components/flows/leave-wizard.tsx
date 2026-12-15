@@ -25,6 +25,7 @@ import {
 } from "@/lib/calculations/leave";
 import { formatLocalShortDate, parseLocalDateValue } from "@/lib/date-values";
 import { cn, formatDate, trimNumber } from "@/lib/utils";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type CrCredit = {
   creditEventId: string;
@@ -141,6 +142,7 @@ export function LeaveWizard({
       </CardHeader>
       <CardContent>
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             const result = await recordLeave(fd);
             if (!toastResult(result, edit ? t("leaveForm.toast.updated") : t("leaveForm.toast.recorded"))) return;
@@ -291,18 +293,22 @@ export function LeaveWizard({
                     );
                     const expiry = calendarDate(c.expiresAt);
                     const expired = start && expiry ? expiry <= start : false;
+                    // The server only uses CR earned on or before the leave starts.
+                    const earned = calendarDate(c.earnedAt);
+                    const notYetEarned = !expired && start && earned ? earned > start : false;
+                    const unusable = expired || notYetEarned;
                     return (
                       <label
                         key={c.creditEventId}
                         className={cn(
                           "flex min-h-11 items-center gap-2 text-sm",
-                          expired ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                          unusable ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                         )}
                       >
                         <input
                           type="checkbox"
                           checked={preferred.includes(c.creditEventId)}
-                          disabled={expired}
+                          disabled={unusable}
                           onChange={(e) =>
                             setPreferred((prev) =>
                               e.target.checked
@@ -317,13 +323,15 @@ export function LeaveWizard({
                             count: c.balance,
                             date: c.earnedAt ? formatDate(c.earnedAt, locale) : "—",
                           })}
-                          {c.expiresAt && (
+                          {(c.expiresAt || notYetEarned) && (
                             <span className="text-xs text-muted-foreground">
                               {" "}
                               ·{" "}
                               {expired
                                 ? t("leaveForm.crExpired")
-                                : t("leaveForm.crValidTill", { date: formatDate(c.expiresAt, locale) })}
+                                : notYetEarned
+                                  ? t("leaveForm.crNotYetEarned")
+                                  : t("leaveForm.crValidTill", { date: formatDate(c.expiresAt!, locale) })}
                             </span>
                           )}
                         </span>

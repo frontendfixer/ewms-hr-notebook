@@ -327,7 +327,10 @@ export default async function EventDetailPage({
             {t("detail.editEntry")}
           </Link>
         )}
-        <DeleteEventButton eventId={event.id} redirectTo="/timeline" />
+        {/* History, status steps and balance postings can't be deleted on their own: don't offer it. */}
+        {isEditableEventType(event.eventType) && (
+          <DeleteEventButton eventId={event.id} redirectTo="/timeline" />
+        )}
       </div>
     </div>
   );

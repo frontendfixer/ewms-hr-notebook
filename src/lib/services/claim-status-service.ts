@@ -108,7 +108,9 @@ export const claimStatusService = {
     const result = new Map<string, ClaimStatus>();
     for (const claim of claims) {
       if (!claim.parentEventId) {
-        result.set(claim.id, statusFromEvents(claim.id, byOwner.get(claim.id) ?? []));
+        const own = byOwner.get(claim.id) ?? [];
+        const alive = own.some((e) => e.id === claim.id);
+        result.set(claim.id, alive ? statusFromEvents(claim.id, own) : ClaimStatus.VOIDED);
         continue;
       }
       const group = byOwner.get(claim.parentEventId) ?? [];

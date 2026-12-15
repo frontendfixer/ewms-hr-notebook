@@ -18,6 +18,7 @@ import {
   DEFAULT_NIGHT_DUTY_END,
   DEFAULT_NIGHT_DUTY_START,
 } from "@/lib/calculations/allowances";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 const MAX_NIGHTS = 62;
 const LIST_LIMIT = 6;
@@ -97,6 +98,7 @@ export function NightDutyForm({
       </CardHeader>
       <CardContent>
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             const result = await recordNightDuty(fd);
             const count = result.ok ? (result.data?.count ?? 1) : 0;

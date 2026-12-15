@@ -13,8 +13,8 @@ import { indiaDayStart } from "@/lib/utils";
 
 export const ledgerService = {
   /** `excludeEventId` leaves out one entry's own postings, e.g. the leave being edited. */
-  async getBalances(userId: string, excludeEventId?: string) {
-    const entries = await prisma.ledgerEntry.groupBy({
+  async getBalances(userId: string, excludeEventId?: string, db: LedgerDb = prisma) {
+    const entries = await db.ledgerEntry.groupBy({
       by: ["account"],
       where: {
         userId,
@@ -26,6 +26,38 @@ export const ledgerService = {
     for (const e of entries) {
       map[e.account] = Number(e._sum.amount ?? 0);
     }
+
+    // CL resets annually on 1 Jan (unavailed prior-year CL lapses). Anchoring on the latest
+    // CL_YEAR reset ensures backdating, editing, or deleting a prior-year CL entry cannot
+    // distort the current year's CL balance.
+    const latestClReset = await db.workEvent.findFirst({
+      where: {
+        userId,
+        eventType: WorkEventType.LEAVE_LEDGER_ADJUSTMENT,
+        correlationId: { startsWith: "leave-accrual:CL_YEAR:" },
+        voidedAt: null,
+      },
+      orderBy: { occurredAt: "desc" },
+      select: { id: true, occurredAt: true, payload: true },
+    });
+    if (latestClReset) {
+      const credited = Number((latestClReset.payload as { amount?: unknown } | null)?.amount);
+      if (Number.isFinite(credited)) {
+        const excludeIds = [latestClReset.id, ...(excludeEventId ? [excludeEventId] : [])];
+        const sinceReset = await db.ledgerEntry.aggregate({
+          where: {
+            userId,
+            account: LedgerAccount.LEAVE_CL,
+            occurredAt: { gte: latestClReset.occurredAt },
+            eventId: { notIn: excludeIds },
+          },
+          _sum: { amount: true },
+        });
+        map[LedgerAccount.LEAVE_CL] =
+          Math.round((credited + Number(sinceReset._sum.amount ?? 0)) * 100) / 100;
+      }
+    }
+
     return map;
   },
 

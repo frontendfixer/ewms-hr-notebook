@@ -23,6 +23,7 @@ import {
 import { formatDate } from "@/lib/utils";
 import { useI18n } from "@/i18n/client";
 import { Award, ChevronRight, Palmtree, Plus } from "lucide-react";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type ManageLeavesViewProps = {
   balances: {
@@ -152,6 +153,7 @@ export function ManageLeavesView({ balances, crCredits, hrmsLeaves }: ManageLeav
             {t("leaves.update.hint")}
           </p>
           <form
+            onReset={keepFormValues}
             action={async (fd) => {
               const result = await adjustLeaveBalances(fd);
               if (toastResult(result, t("leaves.update.saved"))) router.refresh();

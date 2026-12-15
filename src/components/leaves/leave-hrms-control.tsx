@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { CheckCheck, FileCheck2, Undo2 } from "lucide-react";
 import { markLeavesApplied, setLeaveHrmsStatus } from "@/actions/events";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toastResult } from "@/lib/action-toast";
 import {
   hrmsStatusLabel,
@@ -115,17 +116,31 @@ export function MarkAllAppliedButton({ eventIds }: { eventIds: string[] }) {
   const router = useRouter();
   const t = useT();
   const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
   const run = () => {
-    if (!confirm(t("hrms.markAllConfirm", { count }))) return;
     startTransition(async () => {
       const result = await markLeavesApplied(eventIds);
+      setOpen(false);
       if (toastResult(result, t("hrms.markedApplied"))) router.refresh();
     });
   };
   return (
-    <Button type="button" size="sm" variant="outline" disabled={pending} onClick={run}>
-      <CheckCheck className="h-4 w-4" aria-hidden />
-      {pending ? t("common.saving") : t("hrms.markAll")}
-    </Button>
+    <>
+      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setOpen(true)}>
+        <CheckCheck className="h-4 w-4" aria-hidden />
+        {pending ? t("common.saving") : t("hrms.markAll")}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("hrms.markAllTitle")}
+        description={t("hrms.markAllConfirm", { count })}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("hrms.markAll")}
+        pendingLabel={t("common.saving")}
+        pending={pending}
+        onConfirm={run}
+      />
+    </>
   );
 }

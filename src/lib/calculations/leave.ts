@@ -27,13 +27,15 @@ function dayKey(date: Date): string {
 
 export { dayKey as leaveDayKey };
 
+const MAX_LEAVE_SPAN_DAYS = 731;
+
 function eachDay(start: Date, end: Date): Date[] {
   const days: Date[] = [];
   const cursor = new Date(start);
   cursor.setHours(0, 0, 0, 0);
   const last = new Date(end);
   last.setHours(0, 0, 0, 0);
-  while (cursor <= last) {
+  while (cursor <= last && days.length < MAX_LEAVE_SPAN_DAYS) {
     days.push(new Date(cursor));
     cursor.setDate(cursor.getDate() + 1);
   }

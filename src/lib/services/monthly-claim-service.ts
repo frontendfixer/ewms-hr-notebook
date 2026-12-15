@@ -3,7 +3,7 @@ import {
   Prisma,
   WorkEventType,
 } from "@/generated/prisma/client";
-import { INTERACTIVE_TX_OPTIONS, prisma } from "@/lib/db";
+import { INTERACTIVE_TX_OPTIONS, lockUserRow, prisma } from "@/lib/db";
 import { claimStatusService } from "@/lib/services/claim-status-service";
 import { buildSettlementView, type SettlementView } from "@/lib/claim-summary";
 import { editKeepsBilling } from "@/lib/edit-rules";
@@ -81,6 +81,9 @@ export const monthlyClaimService = {
     db: DbClient = prisma,
   ) {
     const correlationId = settlementCorrelationId(domain, year, month);
+    if (db !== prisma) {
+      await lockUserRow(db as Prisma.TransactionClient, userId);
+    }
     const existing = await db.workEvent.findFirst({
       where: {
         userId,
@@ -199,7 +202,7 @@ export const monthlyClaimService = {
     db: DbClient = prisma,
   ): Promise<SettlementSummary> {
     const [status, total] = await Promise.all([
-      claimStatusService.getStatus(settlementId),
+      claimStatusService.getStatus(settlementId, db),
       this.getSettlementTotal(settlementId, db),
     ]);
     if (status === ClaimStatus.VOIDED) {
@@ -380,9 +383,17 @@ export const monthlyClaimService = {
             tx,
           );
 
+          const existingSteps = await tx.workEvent.count({
+            where: {
+              parentEventId: settlement.id,
+              voidedAt: null,
+              eventType: { in: [...STEP_EVENT_TYPES] },
+            },
+          });
+
           const childStatuses: ClaimStatus[] = [];
           for (const claim of group.claims) {
-            childStatuses.push(await claimStatusService.replayStatus(claim.id));
+            childStatuses.push(await claimStatusService.replayStatus(claim.id, tx));
             await tx.workEvent.update({
               where: { id: claim.id },
               data: { parentEventId: settlement.id },
@@ -390,17 +401,39 @@ export const monthlyClaimService = {
             claimsAttached++;
           }
 
-          const aggregated = aggregateChildStatuses(childStatuses);
-          const existingPayload = settlement.payload as Prisma.JsonObject;
-          await tx.workEvent.update({
-            where: { id: settlement.id },
-            data: {
-              payload: {
-                ...existingPayload,
-                currentStatus: aggregated,
+          if (existingSteps === 0) {
+            const aggregated = aggregateChildStatuses(childStatuses);
+            const existingPayload = settlement.payload as Prisma.JsonObject;
+            if (aggregated === ClaimStatus.PAID) {
+              // Record a legacy payment event (amount omitted -> counts as paid in full)
+              // so backfilled paid months aren't flagged as 100% short-paid.
+              await tx.workEvent.create({
+                data: {
+                  userId: user.id,
+                  eventType: WorkEventType.PAYMENT_RECEIVED,
+                  domain: "META",
+                  occurredAt: settlement.occurredAt,
+                  title: "Status → PAID",
+                  parentEventId: settlement.id,
+                  payload: {
+                    from: ClaimStatus.PASSED,
+                    to: ClaimStatus.PAID,
+                    claimEventId: settlement.id,
+                    backfilled: true,
+                  },
+                },
+              });
+            }
+            await tx.workEvent.update({
+              where: { id: settlement.id },
+              data: {
+                payload: {
+                  ...existingPayload,
+                  currentStatus: aggregated,
+                },
               },
-            },
-          });
+            });
+          }
         }, INTERACTIVE_TX_OPTIONS);
         groupsCreated++;
       }

@@ -1,12 +1,13 @@
 import { LedgerAccount, type LeaveType, WorkEventType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ledgerService } from "@/lib/services/ledger-service";
+import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { monthlyClaimService } from "@/lib/services/monthly-claim-service";
 import { settlementCorrelationId } from "@/lib/services/monthly-claim-utils";
 import { leaveTypeShortLabel } from "@/lib/leave-types";
 import { leaveFieldsOf } from "@/lib/report-text";
 import { tEnglish } from "@/i18n/english";
-import { formatShortDate, indiaDayStart } from "@/lib/utils";
+import { dayKey, formatShortDate, indiaDayStart } from "@/lib/utils";
 
 import { financialYearLabel, financialYearOf, fyMonthSeries, parseReportMonth, reportMonthKey } from "@/lib/report-summary";
 import type { ReportMonth } from "@/lib/report-types";
@@ -122,7 +123,7 @@ function awayLabel(
 ): string {
   if (!dep || !ret) return "";
   const back = validReturnDate(returnDate) ?? journeyDate;
-  if (back.getTime() === journeyDate.getTime()) return `${dep}–${ret}`;
+  if (dayKey(back) === dayKey(journeyDate)) return `${dep}–${ret}`;
   return `${formatShortDate(journeyDate)} ${dep} – ${formatShortDate(back)} ${ret}`;
 }
 
@@ -196,6 +197,8 @@ export const reportService = {
         });
       }
     }
+
+    await leaveAccrualService.ensureAccruals(userId);
 
     const [ndaSettlement, taSettlement, cr, balances, crBalance] = await Promise.all([
       settlementInfo(userId, "NIGHT_DUTY", m),

@@ -18,6 +18,7 @@ import {
   tourDaySlabs,
 } from "@/lib/calculations/allowances";
 import { indiaDayStart } from "@/lib/utils";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type TravelFormProps = {
   payLevel: number | null;
@@ -101,6 +102,7 @@ export function TravelForm({
           </p>
         )}
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             const result = await recordTravel(fd);
             if (!toastResult(result, edit ? t("travel.toast.updated") : t("travel.toast.recorded"))) return;
@@ -151,6 +153,7 @@ export function TravelForm({
               <Label htmlFor="ta-dep">{t("travel.at")}</Label>
               <Input
                 id="ta-dep"
+                aria-label={t("travel.departureTime")}
                 name="departureTime"
                 type="time"
                 value={departureTime}
@@ -170,6 +173,7 @@ export function TravelForm({
               <Label htmlFor="ta-ret">{t("travel.at")}</Label>
               <Input
                 id="ta-ret"
+                aria-label={t("travel.returnTime")}
                 name="returnTime"
                 type="time"
                 value={returnTime}
