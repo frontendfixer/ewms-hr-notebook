@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MoreVertical, Pencil } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DeleteEventButton } from "@/components/timeline/delete-event-button";
+import { DeleteEventMenuItem, useDeleteEvent } from "@/components/timeline/delete-event-button";
 import { LeaveHrmsMenuItems } from "@/components/leaves/leave-hrms-control";
 import type { HrmsStatus } from "@/lib/leave-hrms";
 import { useT } from "@/i18n/client";
@@ -29,8 +29,10 @@ export function EventActions({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const del = useDeleteEvent(id);
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={t("event.actionsFor", { headline, date: fullDate })}
@@ -50,9 +52,17 @@ export function EventActions({
             {t("common.edit")}
           </Link>
         )}
-        {/* Stays open while deleting so "Deleting…" shows and the row can't be tapped twice. */}
-        <DeleteEventButton eventId={id} menuItem />
+        <DeleteEventMenuItem
+          pending={del.pending}
+          onClick={() => {
+            // The menu closes; the confirmation (which locks while deleting) takes over.
+            setOpen(false);
+            del.ask();
+          }}
+        />
       </PopoverContent>
     </Popover>
+    {del.dialog}
+    </>
   );
 }

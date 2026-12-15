@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { LogOut } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,17 +44,31 @@ export function SignOutButton({
 
   const handleSignOut = () => {
     startTransition(async () => {
-      if (scope === "all") await authClient.revokeSessions();
-      await authClient.signOut({
-        fetchOptions: {
-          onSuccess: async () => {
-            // Signing out on purpose: don't sign straight back in on the login page.
-            forgetSignedInUser();
-            await clearPrivateCaches();
-            router.push("/login?signedout=1");
+      const failed = () => {
+        // Offline or the server refused: say so and let them try again, rather than
+        // leaving a locked dialog with nothing happening.
+        toast.error(t("signOut.error"));
+        setOpen(false);
+      };
+      try {
+        if (scope === "all") {
+          const revoked = await authClient.revokeSessions();
+          if (revoked?.error) return failed();
+        }
+        const result = await authClient.signOut({
+          fetchOptions: {
+            onSuccess: async () => {
+              // Signing out on purpose: don't sign straight back in on the login page.
+              forgetSignedInUser();
+              await clearPrivateCaches();
+              router.push("/login?signedout=1");
+            },
           },
-        },
-      });
+        });
+        if (result?.error) failed();
+      } catch {
+        failed();
+      }
     });
   };
 

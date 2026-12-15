@@ -9,6 +9,7 @@ import { updateRestDay } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { weekdayNames } from "@/lib/rest-day";
 import { useI18n } from "@/i18n/client";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 export function RestDayForm({ restWeekday }: { restWeekday: number }) {
   const router = useRouter();
@@ -20,6 +21,7 @@ export function RestDayForm({ restWeekday }: { restWeekday: number }) {
       </CardHeader>
       <CardContent>
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             if (toastResult(await updateRestDay(fd), t("settings.rest.saved"))) router.refresh();
           }}

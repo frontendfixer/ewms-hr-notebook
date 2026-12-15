@@ -86,6 +86,7 @@ export default async function ReportsPage({
           {user?.name}
           {user?.profile?.designation && ` · ${user.profile.designation}`}
           {user?.profile?.department && `, ${user.profile.department}`}
+          {user?.profile?.personnelNo && ` · ${t("profile.personnelNo")} ${user.profile.personnelNo}`}
         </p>
       </div>
 

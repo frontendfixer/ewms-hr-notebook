@@ -14,6 +14,7 @@ import { recordHolidayWork } from "@/actions/events";
 import { toastResult } from "@/lib/action-toast";
 import { weekdayName } from "@/lib/rest-day";
 import { indiaDayStart } from "@/lib/utils";
+import { keepFormValues } from "@/lib/keep-form-values";
 
 type AddCrFormProps = {
   /** `yyyy-MM-dd` → holiday name */
@@ -65,6 +66,7 @@ export function AddCrForm({ holidays, expiryDays, restWeekday, edit }: AddCrForm
       </CardHeader>
       <CardContent>
         <form
+          onReset={keepFormValues}
           action={async (fd) => {
             const result = await recordHolidayWork(fd);
             if (!toastResult(result, edit ? t("crForm.toast.updated") : t("crForm.toast.recorded"))) return;

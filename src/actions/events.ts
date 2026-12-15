@@ -26,6 +26,7 @@ import {
 import { upsertUserSettings } from "@/lib/pay-settings";
 import { isHrmsStatus, type HrmsStatus } from "@/lib/leave-hrms";
 import { UserError } from "@/lib/user-error";
+import { indiaDayStart } from "@/lib/utils";
 
 /**
  * Server actions return expected failures as values: Next.js replaces thrown
@@ -237,6 +238,7 @@ export async function voidEvent(eventId: string, reason?: string) {
 async function saveProfile(userId: string, formData: FormData, tx: Prisma.TransactionClient, settings: Record<string, string> = {}) {
   const parsed = profileSchema.parse({
     name: formData.get("name"),
+    personnelNo: formData.has("personnelNo") ? (formData.get("personnelNo")?.toString() ?? "") : undefined,
     designation: formData.get("designation")?.toString() ?? "",
     department: formData.get("department")?.toString() ?? "",
     joinDate: nullableString(formData.get("joinDate")),
@@ -250,6 +252,7 @@ async function saveProfile(userId: string, formData: FormData, tx: Prisma.Transa
   });
 
   const profileData = {
+    ...(formData.has("personnelNo") && { personnelNo: parsed.personnelNo || null }),
     designation: parsed.designation || null,
     department: parsed.department || null,
     ...(formData.has("joinDate") && { joinDate: parsed.joinDate ?? null }),
@@ -299,12 +302,13 @@ export async function completeOnboarding(formData: FormData) {
       formData.set("name", balances.name);
       await saveProfile(userId, formData, tx, settings);
 
+      const today = indiaDayStart();
       const setupEvent = await tx.workEvent.create({
         data: {
           userId,
           eventType: WorkEventType.LEAVE_LEDGER_ADJUSTMENT,
           domain: EventDomain.LEAVE,
-          occurredAt: new Date(),
+          occurredAt: today,
           title: "Opening leave balances",
           payload: { type: "onboarding" },
         },
@@ -317,21 +321,21 @@ export async function completeOnboarding(formData: FormData) {
             eventId: setupEvent.id,
             account: LedgerAccount.LEAVE_CL,
             amount: balances.clBalance,
-            occurredAt: new Date(),
+            occurredAt: today,
           },
           {
             userId,
             eventId: setupEvent.id,
             account: LedgerAccount.LEAVE_LAP,
             amount: balances.lapBalance,
-            occurredAt: new Date(),
+            occurredAt: today,
           },
           {
             userId,
             eventId: setupEvent.id,
             account: LedgerAccount.LEAVE_LHAP,
             amount: balances.lhapBalance,
-            occurredAt: new Date(),
+            occurredAt: today,
           },
         ],
       });

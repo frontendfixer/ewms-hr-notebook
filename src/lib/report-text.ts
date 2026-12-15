@@ -3,7 +3,7 @@ import type { I18n } from "@/i18n/translate";
 import { crDayLabel } from "@/lib/event-card-display";
 import { isLeaveType, leaveTypeFromTitle } from "@/lib/leave-types";
 import { weekdayFromName } from "@/lib/rest-day";
-import { formatDayWithWeekday, formatShortDate } from "@/lib/utils";
+import { dayKey, formatDayWithWeekday, formatShortDate } from "@/lib/utils";
 import type { CrRow, TaRow } from "@/lib/services/report-service";
 
 /**
@@ -18,7 +18,7 @@ export function awayText(
   if (!dep || !ret) return "";
   const parsed = row.returnDate ? new Date(row.returnDate) : null;
   const back = parsed && !Number.isNaN(parsed.getTime()) ? parsed : row.date;
-  if (back.getTime() === row.date.getTime()) return `${dep}–${ret}`;
+  if (dayKey(back) === dayKey(row.date)) return `${dep}–${ret}`;
   return t("report.away.span", {
     fromDate: formatShortDate(row.date, locale),
     dep,

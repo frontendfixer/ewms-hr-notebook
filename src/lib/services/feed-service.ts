@@ -8,7 +8,7 @@ import { APP_TIME_ZONE } from "@/lib/utils";
 import { leaveAccrualService } from "@/lib/services/leave-accrual-service";
 import { getPaySettings } from "@/lib/pay-settings";
 import type { SummaryEvent } from "@/lib/event-summary";
-import { billRefOf, daysUntil, type ReminderItem } from "@/lib/feed-text";
+import { daysUntil, type ReminderItem } from "@/lib/feed-text";
 import { indiaMonthStart } from "@/lib/utils";
 import { hrmsStatusOf, summarizeHrms } from "@/lib/leave-hrms";
 import { eventService } from "@/lib/services/event-service";
@@ -89,53 +89,46 @@ export const feedService = {
       items.push({ type: "REMINDER", priority: "normal", kind: "HRMS_APPLIED", count: hrms.applied });
     }
 
-    const pendingSettlements = await prisma.workEvent.findMany({
-      where: {
-        userId,
-        eventType: WorkEventType.MONTHLY_CLAIM_SETTLEMENT,
-        voidedAt: null,
-      },
-      take: 10,
-      orderBy: { occurredAt: "desc" },
-    });
+    // Load all monthly settlements in 2 queries so older unpaid/short-paid bills never vanish.
+    const settlements = await monthlyClaimService.listSettlementViews(userId);
 
     // A bill is "unbilled" once its month is over, by the calendar in India.
     const currentMonthStart = indiaMonthStart(now);
-    for (const settlement of pendingSettlements) {
-      const summary = await monthlyClaimService.getSettlementSummary(settlement.id);
-      if (summary.total <= 0) continue;
-      const bill = billRefOf(settlement);
+    for (const s of settlements) {
+      if (s.total <= 0) continue;
+      const bill = { id: s.id, title: s.title, domain: s.domain, year: s.year, month: s.month };
+      const settlementStart = new Date(s.year, s.month - 1, 1);
       if (
-        summary.status === ClaimStatus.BILL_SUBMITTED ||
-        summary.status === ClaimStatus.PASSED
+        s.status === ClaimStatus.BILL_SUBMITTED ||
+        s.status === ClaimStatus.PASSED
       ) {
         items.push({
           type: "REMINDER",
           priority: "normal",
           kind: "CLAIM_AWAITING_PAYMENT",
           bill,
-          outstanding: summary.outstanding,
+          outstanding: s.outstanding,
         });
       } else if (
-        summary.status === ClaimStatus.DRAFT &&
-        summary.outstanding > 0 &&
-        settlement.occurredAt < currentMonthStart
+        s.status === ClaimStatus.DRAFT &&
+        s.outstanding > 0 &&
+        settlementStart < currentMonthStart
       ) {
         items.push({
           type: "REMINDER",
           priority: "normal",
           kind: "CLAIM_UNBILLED",
           bill,
-          outstanding: summary.outstanding,
-          partlyPaid: summary.paid > 0,
+          outstanding: s.outstanding,
+          partlyPaid: s.paid > 0,
         });
-      } else if (summary.shortPaid > 0) {
+      } else if (s.shortPaid > 0) {
         items.push({
           type: "REMINDER",
           priority: "normal",
           kind: "CLAIM_SHORT_PAID",
           bill,
-          shortPaid: summary.shortPaid,
+          shortPaid: s.shortPaid,
         });
       }
     }

@@ -174,12 +174,11 @@ export function eachDayInclusive(start: Date, end: Date): Date[] {
   return days;
 }
 
-export function getFinancialYearStart(year?: number): Date {
-  const now = new Date();
-  const y = year ?? now.getFullYear();
-  const fyStart = new Date(y, 3, 1);
-  if (now < fyStart && !year) {
+export function getFinancialYearStart(year?: number, now: Date = new Date()): Date {
+  const today = indiaDate(now);
+  const y = year ?? today.year;
+  if (!year && today.month < 4) {
     return new Date(y - 1, 3, 1);
   }
-  return fyStart;
+  return new Date(y, 3, 1);
 }

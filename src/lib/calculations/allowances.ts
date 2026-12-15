@@ -123,8 +123,8 @@ export function parseTimeToMinutes(value: string | undefined | null): number | n
 export function nightWindowMinutes(startTime: string, endTime: string): number {
   const start = parseTimeToMinutes(startTime);
   const endRaw = parseTimeToMinutes(endTime);
-  if (start == null || endRaw == null) return 0;
-  const end = endRaw <= start ? endRaw + 24 * 60 : endRaw;
+  if (start == null || endRaw == null || endRaw === start) return 0;
+  const end = endRaw < start ? endRaw + 24 * 60 : endRaw;
 
   // Night windows that can overlap a spell starting on day 0: previous night
   // (00:00–06:00), tonight (22:00–30:00) and tomorrow night (46:00–54:00).
@@ -208,11 +208,13 @@ export type TourDay = { date: string; hours: number; percent: number };
  * Split an absence from headquarters into calendar days (midnight to midnight)
  * and apply the hours-absent slab to each day.
  */
+const MAX_TOUR_SLAB_DAYS = 367;
+
 export function tourDaySlabs(departure: Date, arrival: Date): TourDay[] {
   if (!(arrival > departure)) return [];
   const days: TourDay[] = [];
   let cursor = new Date(departure);
-  while (cursor < arrival) {
+  while (cursor < arrival && days.length < MAX_TOUR_SLAB_DAYS) {
     const nextMidnight = new Date(cursor);
     nextMidnight.setHours(24, 0, 0, 0);
     const sliceEnd = arrival < nextMidnight ? arrival : nextMidnight;

@@ -65,6 +65,16 @@ export const leaveRecordSchema = z
       message: m("err.leave.halfDay"),
       path: ["duration"],
     },
+  )
+  .refine(
+    (d) =>
+      (startOfDay(d.endDate).getTime() - startOfDay(d.startDate).getTime()) /
+        86_400_000 <
+      730,
+    {
+      message: m("err.leave.tooLong"),
+      path: ["endDate"],
+    },
   );
 
 export const nightDutySchema = z
@@ -95,9 +105,9 @@ export const travelSchema = z
     departureTime: timeString.optional(),
     returnDate: z.coerce.date().optional(),
     returnTime: timeString.optional(),
-    from: z.string().optional(),
-    to: z.string().trim().min(1, m("err.travel.destination")),
-    purpose: z.string().optional(),
+    from: z.string().trim().max(120).optional(),
+    to: z.string().trim().min(1, m("err.travel.destination")).max(120),
+    purpose: z.string().trim().max(160).optional(),
     beyond8Km: z.boolean().default(true),
     /** Used when times are not entered, or to override the computed slab. */
     claimPercent: optionalNumber.pipe(
@@ -109,6 +119,14 @@ export const travelSchema = z
     (d) =>
       !d.returnDate || startOfDay(d.returnDate) >= startOfDay(d.journeyDate),
     { message: m("err.travel.returnBeforeJourney"), path: ["returnDate"] },
+  )
+  .refine(
+    (d) =>
+      !d.returnDate ||
+      (startOfDay(d.returnDate).getTime() - startOfDay(d.journeyDate).getTime()) /
+        86_400_000 <=
+        365,
+    { message: m("err.travel.tooLong"), path: ["returnDate"] },
   );
 
 export const paySettingsSchema = z.object({
@@ -130,7 +148,12 @@ export const paySettingsSchema = z.object({
     z.number().int(m("err.pay.crExpiryWhole")).min(1, m("err.pay.crExpiry")).max(365, m("err.pay.crExpiry")).optional(),
   ),
   clEntitlement: optionalNumber.pipe(
-    z.number().min(0, m("err.pay.clEntitlement")).max(30, m("err.pay.clEntitlement")).optional(),
+    z
+      .number()
+      .min(0, m("err.pay.clEntitlement"))
+      .max(30, m("err.pay.clEntitlement"))
+      .multipleOf(0.5, m("err.balances.half"))
+      .optional(),
   ),
   autoLeaveCredits: z.boolean().default(true),
 });
@@ -146,9 +169,10 @@ export const statusTransitionSchema = z.object({
 });
 
 export const profileSchema = z.object({
-  name: z.string().min(1, m("err.enter.name")),
-  designation: z.string().optional(),
-  department: z.string().optional(),
+  name: z.string().trim().min(1, m("err.enter.name")).max(120),
+  personnelNo: z.string().trim().max(40).optional(),
+  designation: z.string().trim().max(120).optional(),
+  department: z.string().trim().max(120).optional(),
   joinDate: z.coerce.date().optional(),
   payLevel: optionalNumber.pipe(
     z.number().int(m("err.pay.levelWhole")).min(1, m("err.pay.levelRange")).max(18, m("err.pay.levelRange")).optional(),
@@ -184,16 +208,24 @@ export const onboardingSchema = z.object({
   autoLeaveCredits: z.enum(["true", "false", ""]).optional(),
 });
 
+const requiredBalance = z.preprocess(
+  (v) => (v == null || (typeof v === "string" && v.trim() === "") ? undefined : v),
+  z.coerce
+    .number({ error: m("err.required") })
+    .min(0, m("err.balances.negative"))
+    .multipleOf(0.5, m("err.balances.half")),
+);
+
 export const leaveBalanceAdjustSchema = z.object({
-  clBalance: z.coerce.number().min(0, m("err.balances.negative")),
-  lapBalance: z.coerce.number().min(0, m("err.balances.negative")),
-  lhapBalance: z.coerce.number().min(0, m("err.balances.negative")),
+  clBalance: requiredBalance,
+  lapBalance: requiredBalance.refine((n) => n <= 315, m("err.lap.max")),
+  lhapBalance: requiredBalance,
   reason: z.string().optional(),
 });
 
 export const holidaySchema = z.object({
   date: requiredDate,
-  name: z.string().min(1, m("err.enter.name")),
+  name: z.string().trim().min(1, m("err.enter.name")).max(120),
 });
 
 export type HolidayWorkInput = z.infer<typeof holidayWorkSchema>;

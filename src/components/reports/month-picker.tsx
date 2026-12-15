@@ -55,7 +55,7 @@ export function MonthPicker({
     };
     el.addEventListener("change", onCommit);
     return () => el.removeEventListener("change", onCommit);
-  }, [router, supported]);
+  }, [router, supported, monthKey]);
 
   const open = () => {
     try {

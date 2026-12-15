@@ -40,6 +40,7 @@ export default async function ProfilePage() {
         <CardContent>
           <ProfileForm
             name={user.name}
+            personnelNo={user.profile?.personnelNo ?? ""}
             designation={user.profile?.designation ?? ""}
             department={user.profile?.department ?? ""}
             restWeekday={restWeekday}
