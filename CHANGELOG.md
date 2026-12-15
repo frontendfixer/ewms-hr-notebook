@@ -1,3 +1,9 @@
+## [0.4.0](https://github.com/frontendfixer/ewms-hr-notebook/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+### Features
+
+* record claim balance payments and fix ledger races and form ux ([#38](https://github.com/frontendfixer/ewms-hr-notebook/issues/38)) ([96ba6cd](https://github.com/frontendfixer/ewms-hr-notebook/commit/96ba6cdf0c38b43bc4c04e6c53ca3f0374c4090a))
+
 ## [0.3.0](https://github.com/frontendfixer/ewms-hr-notebook/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 ### Features
