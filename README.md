@@ -21,6 +21,7 @@ bash scripts/generate-brand-assets.sh   # needs rsvg-convert and ImageMagick
 - **Data:** Prisma 7 + MySQL (MariaDB adapter)
 - **Auth:** Better Auth (Google OAuth)
 - **Forms & state:** React Hook Form, Zod, TanStack Query
+- **User guide:** Markdown files rendered on the server (`marked`, lexer only; no raw HTML reaches the page)
 - **PWA:** Serwist (`@serwist/next`, enabled in production builds)
 
 ## Quick start
@@ -109,6 +110,14 @@ screen a normal user sees is translated, except the admin screens (`/admin`), wh
 - **Dates and "today":** "this month", "this year" and "today" are India's calendar (`indiaDate` in `src/lib/utils.ts`),
   not the UTC server's, so the summary card, insights, calendar, statement and timeline agree around midnight IST.
 
+## User guide
+
+A step-by-step guide to the whole app, in English and Hindi, with screenshots, to share with new users. People open it at **`/guide`** (no sign-in needed): from the sidebar (Manage → User guide), the More page, Settings → Help, the sign-in screen and the setup screen. Add `?lang=hi` or `?lang=en` to a link to share it in a language; the page's own button switches language and keeps the section being read.
+
+- **Text:** [`docs/guide/en.md`](docs/guide/en.md) and [`docs/guide/hi.md`](docs/guide/hi.md): plain Markdown, edit them like any file. The page reads them at run time (edits show on refresh in `bun run dev`). Rules for editing, the Hindi style and the screenshot list: [`docs/guide/README.md`](docs/guide/README.md).
+- **Screenshots:** `public/guide/en/*.webp` and `public/guide/hi/*.webp`, taken of the real app with made-up data. After a change that alters how a screen looks, regenerate them: `bun run build && bun run guide:screenshots` (needs Docker and Chrome; it starts a throwaway database, seeds the demo user, captures every screen in both languages and removes everything it started).
+- **Tests:** `tests/unit/guide-*.test.ts` keep both languages in step (same sections, anchors and screenshots), check that every image exists and is within the size budget, that links are safe, and that the Hindi follows the glossary.
+
 ## Routes
 
 ### Public
@@ -118,6 +127,7 @@ screen a normal user sees is translated, except the admin screens (`/admin`), wh
 | `/` | Auth router → `/login`, `/onboarding`, or `/home` |
 | `/login` | Google OAuth sign-in |
 | `/onboarding` | 3-step wizard (profile, pay and rest day, opening leave balances) |
+| `/guide` | Bilingual user guide with screenshots (public; `?lang=en` or `?lang=hi`) |
 
 ### App (authenticated)
 

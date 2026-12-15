@@ -19,6 +19,7 @@ The app is available in **English** and **Hindi (हिन्दी)**. Details 
 - **Printing** a statement follows the screen language; print is always the light theme and hides the controls.
 - **Offline page** shows English and Hindi together (one stored copy serves everyone).
 - **404 and error pages** are the app's own, in the user's language, with a way back Home.
+- **The user guide** (`/guide`) is the one page whose language the URL can set: `?lang=en` or `?lang=hi` wins over the saved choice, so a link shared in Hindi opens in Hindi. It never writes the `locale` cookie, so opening a shared link does not change anyone's app language.
 
 ## Navigation
 
@@ -63,7 +64,7 @@ Sticky header search bar. Opens modal on click or `⌘K` / `/`. Debounced redire
 
 ### More page (mobile hub)
 
-A profile card (avatar, name, designation) linking to Profile, then one grouped list: Leaves & CR (with the CL / LAP / LHAP / CR balances as its subtitle), Reports, Settings. Sign out sits in its own row. Search is the header bar on every page, so it isn't repeated here. There are no record-type shortcuts: the Timeline is the only list of entries.
+A profile card (avatar, name, designation) linking to Profile, then one grouped list: Leaves & CR (with the CL / LAP / LHAP / CR balances as its subtitle), Reports, Settings, User guide. Sign out lives in Settings. Search is the header bar on every page, so it isn't repeated here. There are no record-type shortcuts: the Timeline is the only list of entries.
 
 ### Sign-in and sessions
 
@@ -71,7 +72,7 @@ A profile card (avatar, name, designation) linking to Profile, then one grouped 
 - **Stay signed in** — a session lasts a year and slides forward: while the app is open it pings `/api/session/keep-alive` (at most every 6 hours, and when the tab becomes visible), which renews the session and its cookie. Someone who opens the app now and then is never signed out. Sign out from More ends the session on purpose.
 - **If a session lapses anyway** — the app remembers the signed-in email on the device, only as a hint for Google (it is never shown on screen, and it is not a credential). The login page then offers "Continue with Google" and, once per tab, starts Google sign-in by itself with that email as a hint; if the user is still signed in to Google nothing is shown and they are back in the app. After a deliberate sign-out, an error, or when access is revoked, the hint is cleared and it does not auto-start. "Use a different Google account" clears it and opens Google's account chooser.
 - **Revoked access** — Google is asked for a refresh token. About once a day the server uses it to confirm the user still allows the app. A refusal is only recorded (Google or the network may be down, or the app's credentials misconfigured); retries are a day apart, and the user's sessions are ended only when refusals have gone on for a week from the first one. Users who signed in before this existed have no refresh token: their next sign-in asks Google for consent once to get one.
-- **Sign out** — More has "Sign out" (this device) and "Sign out of all devices" (every session of the account).
+- **Sign out** — Settings has "Sign out" (this device) and "Sign out of all devices" (every session of the account).
 - Page loads only read the session; the keep-alive route is the one place that renews it, so the database expiry and the cookie never drift apart. Keep the Google consent screen "In production": in "Testing" Google expires refresh tokens after 7 days.
 - Google's tokens are encrypted in the database.
 
@@ -153,6 +154,12 @@ One month at a time, built for a phone (no sideways-scrolling tables).
 ### Settings (`/settings`)
 
 Language picker (English / हिन्दी) and theme toggle (light / dark / system). Pay settings form: basic pay, DA %, TA base, CR expiry days with live DA preview. Link to holidays management.
+
+### User guide (`/guide`)
+
+A public page (no sign-in needed, so it can be shared before someone has an account) that shows the Markdown in `docs/guide/en.md` or `docs/guide/hi.md` with screenshots from `public/guide/<lang>/`. Header: logo, a "Read in हिन्दी / English" link (keeps the `#section` the reader is at), Print, and "Open EWMS" (to `/`, which routes to sign-in, setup or Home). Below: title, intro, a note that the screenshots use made-up data, a contents list built from the `##` headings (collapsed at the top on a phone, a sticky column on wide screens), then the guide. Portrait screenshots are framed phone-width; two in a row sit side by side. Print hides the header and contents. How to edit it: [`docs/guide/README.md`](guide/README.md).
+
+Ways in: the sidebar (Manage → User guide), the More page, a Help card in Settings, a link on the sign-in screen, and a link on the setup screen (opens in a new tab so the half-filled wizard is kept).
 
 ### Onboarding (`/onboarding`)
 

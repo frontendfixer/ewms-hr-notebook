@@ -25,6 +25,8 @@ const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { versio
 const commit = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 7);
 
 const nextConfig: NextConfig = {
+  // The /guide page reads docs/guide/*.md at runtime; keep them in a traced (standalone) build too.
+  outputFileTracingIncludes: { "/guide": ["./docs/guide/*.md"] },
   turbopack: {},
   experimental: {
     agentUpgrade: "security",

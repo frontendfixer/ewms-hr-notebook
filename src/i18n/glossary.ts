@@ -83,4 +83,5 @@ export const GLOSSARY: readonly { en: string; hi: string }[] = [
   { en: "Credit", hi: "क्रेडिट" },
   { en: "Balance", hi: "बैलेंस" },
   { en: "Export", hi: "एक्सपोर्ट" },
+  { en: "Guide", hi: "गाइड" },
 ];

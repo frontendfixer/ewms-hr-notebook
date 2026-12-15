@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY } from "@/i18n/glossary";
 import { hi } from "@/i18n/messages/hi";
+import { HINDI_BANNED_VARIANTS } from "./i18n-helpers";
 
 const doc = readFileSync("docs/I18N-GLOSSARY.md", "utf8");
 
@@ -66,12 +67,9 @@ describe("glossary: the Hindi catalog", () => {
 
   // Spellings that drift from the glossary: English plurals (the plural rule), the older words the Phase 6
   // audit unified ("इतिहास" not "हिस्ट्री", "चरण" not "स्टेप"), and variants of "entry".
-  it.each(["क्लेम्स", "लीव्स", "रिपोर्ट्स", "बिल्स", "क्रेडिट्स", "ट्रैवल्स", "एन्ट्री", "इंट्री", "हिस्ट्री", "स्टेप"])(
-    "never spells %s",
-    (variant) => {
-      expect(text).not.toContain(variant);
-    },
-  );
+  it.each([...HINDI_BANNED_VARIANTS])("never spells %s", (variant) => {
+    expect(text).not.toContain(variant);
+  });
 
   it("uses the same word for a step and for history everywhere", () => {
     expect(text).toContain("चरण");

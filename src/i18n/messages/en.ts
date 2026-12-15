@@ -782,6 +782,15 @@ export const en = {
   "onboarding.finishing": "Finishing…",
   "onboarding.complete": "Setup complete!",
 
+  "guide.title": "EWMS user guide",
+  "guide.intro": "Everything you need to start, and every screen explained.",
+  "guide.contents": "Contents",
+  "guide.readIn": "Read in {language}",
+  "guide.openApp": "Open EWMS",
+  "guide.print": "Print",
+  "guide.backToTop": "Back to top",
+  "guide.sampleData": "Screenshots show made-up sample data.",
+
   // Messages the server sends back (service errors, form validation): translated where the action returns
   "err.saveFailed": "Couldn't save right now — please try again",
   "err.check": "Please check the form",

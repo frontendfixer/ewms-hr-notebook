@@ -784,6 +784,15 @@ export const hi: Messages = {
   "onboarding.finishing": "पूरा हो रहा है…",
   "onboarding.complete": "सेटअप पूरा हो गया!",
 
+  "guide.title": "EWMS यूजर गाइड",
+  "guide.intro": "शुरुआत के लिए जरूरी सब कुछ, और हर स्क्रीन की जानकारी।",
+  "guide.contents": "विषय-सूची",
+  "guide.readIn": "{language} में पढ़ें",
+  "guide.openApp": "EWMS खोलें",
+  "guide.print": "प्रिंट करें",
+  "guide.backToTop": "ऊपर जाएँ",
+  "guide.sampleData": "स्क्रीनशॉट में काल्पनिक नमूना डेटा है।",
+
   // Messages the server sends back (service errors, form validation): translated where the action returns
   "err.saveFailed": "अभी सेव नहीं हो पाया — कृपया फिर से कोशिश करें",
   "err.check": "कृपया फॉर्म जाँच लें",
