@@ -69,6 +69,7 @@ Devanagari; do not translate it.** Draft, pending native-speaker review. Add a t
 | Credit | क्रेडिट |
 | Balance | बैलेंस |
 | Export | एक्सपोर्ट |
+| Guide | गाइड |
 
 ## Stays in Latin (not transliterated)
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, ensureProfile } from "@/lib/auth-server";
 import { BrandDisclaimer, Logo } from "@/components/brand/logo";
@@ -20,6 +21,15 @@ export default async function OnboardingPage() {
           userName={session.user.name}
           userImage={session.user.image}
         />
+        {/* A new tab, so the half-filled wizard is not lost. */}
+        <Link
+          href="/guide#getting-started"
+          target="_blank"
+          rel="noopener"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          {t("onboarding.guideLink")}
+        </Link>
       </div>
       <BrandDisclaimer className="mt-6">{t("brand.disclaimer")}</BrandDisclaimer>
     </main>

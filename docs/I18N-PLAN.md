@@ -312,6 +312,7 @@ before that person's time is spent.
   - [x] Phase 5 council check: Opus 5.5 high + GPT Sol 6.2 high reviewed the uncommitted diff; findings triaged (see "Phase 5 council outcome")
 - [x] Phase 6: QA and hardening
   - [x] Phase 6 council check: Opus 5.5 high + GPT Sol 6.2 high on the whole branch (see "Phase 6 council outcome")
+- [x] Later: bilingual user guide (`/guide`, `docs/guide/en.md` + `hi.md`). The only page where `?lang=` sets the language (a shared link keeps its language; no cookie is written). Its Hindi follows the glossary and needs the same native-speaker review.
 
 ### Phase 1 council outcome
 

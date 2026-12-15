@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   Calendar,
   Clock,
   Home,
@@ -36,6 +37,9 @@ const secondaryNav: NavDef[] = [
   { href: "/leaves", labelKey: "nav.leaves", icon: Palmtree },
   { href: "/reports", labelKey: "nav.reports", icon: BarChart3 },
   { href: "/settings", labelKey: "nav.settings", icon: Settings },
+  // /guide is a public page outside this shell (so it can be shared before sign-up): opening it leaves
+  // the app chrome, so it is deliberately not in SECONDARY_HREFS / MORE_ROUTES (src/lib/nav-routes.ts).
+  { href: "/guide", labelKey: "nav.guide", icon: BookOpen },
 ];
 
 // Admin is English only, so its entry carries its own label instead of a catalog key.
