@@ -82,8 +82,14 @@ export function SignOutButton({
         render={
           <Button
             type="button"
-            variant="destructive"
-            className={cn(fullWidth && "w-full", className)}
+            // Plain sign-out is the common action: solid. Signing out everywhere is the
+            // heavier one, so it reads as secondary until you open its dialog.
+            variant={scope === "all" ? "outline" : "destructive"}
+            className={cn(
+              fullWidth && "w-full",
+              scope === "all" && "border-destructive/40 text-destructive hover:bg-destructive/10",
+              className,
+            )}
           />
         }
         disabled={pending}

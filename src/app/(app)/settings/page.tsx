@@ -61,7 +61,10 @@ export default async function SettingsPage() {
           <p className="mb-3 text-sm text-muted-foreground">
             {t("settings.accountDescription")}
           </p>
-          <SignOutButton fullWidth />
+          <div className="space-y-2">
+            <SignOutButton fullWidth />
+            <SignOutButton fullWidth scope="all" />
+          </div>
         </CardContent>
       </Card>
     </div>

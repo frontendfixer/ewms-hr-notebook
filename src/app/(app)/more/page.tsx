@@ -6,7 +6,6 @@ import { isAdminRole } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { getT } from "@/i18n/server";
 import { feedService } from "@/lib/services/feed-service";
-import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LogoGlyph } from "@/components/brand/logo";
 import { UserAvatar } from "@/components/user-avatar";
 import { Card } from "@/components/ui/card";
@@ -105,9 +104,6 @@ export default async function MorePage() {
           />
         )}
       </Card>
-
-      <SignOutButton variant="row" />
-      <SignOutButton variant="row" scope="all" />
 
       <p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-muted-foreground">
         <LogoGlyph className="h-4 w-4 text-primary" />

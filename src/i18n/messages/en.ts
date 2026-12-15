@@ -40,7 +40,7 @@ export const en = {
   "settings.appearanceTitle": "Appearance",
   "settings.appearanceDescription": "Follows your device by default. Choose Light or Dark to override.",
   "settings.accountTitle": "Account",
-  "settings.accountDescription": "Sign out of your account on this device.",
+  "settings.accountDescription": "Sign out of your account on this device, or on every device you're signed in on.",
 
   "language.error": "Couldn’t change the language. Check your connection and try again.",
 

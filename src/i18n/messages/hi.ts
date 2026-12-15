@@ -39,7 +39,7 @@ export const hi: Messages = {
   "settings.appearanceTitle": "थीम",
   "settings.appearanceDescription": "डिफॉल्ट रूप से आपके डिवाइस की सेटिंग के अनुसार रहता है। बदलने के लिए लाइट या डार्क चुनें।",
   "settings.accountTitle": "अकाउंट",
-  "settings.accountDescription": "इस डिवाइस पर अपने अकाउंट से साइन आउट करें।",
+  "settings.accountDescription": "इस डिवाइस से या जिन सभी डिवाइस पर आप साइन इन हैं, उन सभी से अपने अकाउंट से साइन आउट करें।",
 
   "language.error": "भाषा बदली नहीं जा सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
 
